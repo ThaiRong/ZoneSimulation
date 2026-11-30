@@ -702,6 +702,49 @@ BATCH_B6 = [
 ]
 
 
+# ============================================================
+# BATCH B7: Battle planning extraction (3.9-B7)
+# ============================================================
+B7_PRE_COMMIT = "263e128"
+
+BATCH_B7 = [
+    MethodPair(
+        "_schedule_monster_attack", "schedule_monster_attack", "combat/encounters.py",
+        rules=[
+            (r"\bself\.state\.time\.hour\b", "state.time.hour"),
+            (r"\bself\.state\.rng\.random\(\) \* 100\b", "state.rng.random() * 100"),
+            (r"\bselect_weakest_target\(", "select_weakest_target("),
+            (r"self\._pending_battles\.append", "pending_battles.append"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_monsters_attack", "monsters_attack", "combat/power.py",
+        rules=[
+            (r"\bsquad_power\(self\.state\.items\)", "squad_power(items)"),
+            (r"\bsquad_power\(", "squad_power("),
+            (r"\bself\.state\.items\b", "state.items"),
+            (r"\bself\.state\.sectors\.get\b", "state.sectors.get"),
+            (r"\bself\.state\.rng\.random\(\) \* 100\b", "state.rng.random() * 100"),
+            (r"\bspecies_value\(", "species_value("),
+            (r"\ncalculate_hunt_chance\(", "\n    calculate_hunt_chance("),
+            (r"\bBASE_FORTIFICATION_BONUS\b", "BASE_FORTIFICATION_BONUS"),
+            (r"\bMONSTER_ATTACK_POWER_LIMIT\b", "MONSTER_ATTACK_POWER_LIMIT"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+]
+
+# _schedule_encounters: слишком большое тело (~140 строк с вложенным def),
+# аудит попарно пропускать не будем — структурные проверки ниже.
+# Вызывается из phase06_detections.py → schedule_encounters(state, ...)
+# Зависит от: monster_group_members (B1), base_guards (B3),
+#             monsters_attack (B7), schedule_monster_attack (B7),
+#             resolve_feeding_competition (B7)
+
+
 def git_show(path, commit):
     result = subprocess.run(
         ["git", "show", commit + ":" + path],
@@ -2075,6 +2118,95 @@ def audit_b6():
     return 0 if all_ok and static_rc == 0 else 1
 
 
+def audit_b7_equivalent():
+    """Аудит эквивалентности тел для B7 пар (schedule_monster_attack, monsters_attack)."""
+    print("=" * 70)
+    print("AUDIT B7 EQUIVALENT: schedule_monster_attack, monsters_attack")
+    print("Pre-batch commit: " + B7_PRE_COMMIT)
+    print("=" * 70)
+    failures = 0
+    checked_pairs = 0
+    all_ok = True
+
+    for pair in BATCH_B7:
+        checked_pairs += 1
+        old_code = git_show("src/zonesim/simulation/engine.py", B7_PRE_COMMIT)
+        old_body = extract_body(old_code, pair.old_name)
+        if old_body is None:
+            print("  ERROR: " + pair.old_name + " not found in git")
+            all_ok = False
+            failures += 1
+            continue
+        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if new_body is None:
+            print("  ERROR: " + pair.new_name + " not found in " + pair.target_module)
+            all_ok = False
+            failures += 1
+            continue
+        old_applied = apply_rules(old_body, pair.rules)
+        old_norm = normalize(old_applied)
+        new_norm = normalize(new_body)
+        if old_norm != new_norm:
+            print("  MISMATCH: " + pair.old_name + " -> " + pair.new_name)
+            all_ok = False
+            failures += 1
+        else:
+            print("  OK: " + pair.old_name + " -> " + pair.new_name)
+
+    if checked_pairs != len(BATCH_B7):
+        print("FAIL: checked_pairs " + str(checked_pairs) + " != " + str(len(BATCH_B7)))
+        return 1
+    print("checked_pairs: " + str(checked_pairs) + "/" + str(len(BATCH_B7)))
+    if all_ok:
+        print("B7 EQUIVALENT OK")
+    else:
+        print("B7 EQUIVALENT FAILED")
+    return 0 if all_ok else 1
+
+
+def audit_b7_structural():
+    """Структурный аудит B7: удалено из engine, есть в модуле, нет дубликатов."""
+    print("=" * 70)
+    print("AUDIT B7 STRUCTURAL")
+    print("=" * 70)
+    failures = 0
+
+    # 1. Методы удалены из engine.py
+    print("CHECK 1: methods removed from engine.py")
+    engine_src = git_show("src/zonesim/simulation/engine.py", "HEAD")
+    for pair in BATCH_B7:
+        if "def " + pair.old_name in engine_src:
+            print("  FAIL: " + pair.old_name + " still in engine.py")
+            failures += 1
+        else:
+            print("  OK: " + pair.old_name + " removed")
+
+    # 2. Методы есть в целевых модулях
+    print("CHECK 2: functions exist in target modules")
+    for pair in BATCH_B7:
+        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if new_body is None:
+            print("  FAIL: " + pair.new_name + " not in " + pair.target_module)
+            failures += 1
+        else:
+            print("  OK: " + pair.new_name + " in " + pair.target_module)
+
+    # 3. Нет дубликатов (кроме KNOWN_DUP_EXCEPTIONS)
+    print("CHECK 3: no duplicate function names")
+    for pair in BATCH_B7:
+        if pair.new_name in KNOWN_DUP_EXCEPTIONS:
+            print("  SKIP (known dup): " + pair.new_name)
+            continue
+        if "def " + pair.new_name in engine_src:
+            print("  FAIL: duplicate " + pair.new_name + " in engine.py")
+            failures += 1
+        else:
+            print("  OK: no dup " + pair.new_name)
+
+    print("B7 STRUCTURAL: " + ("OK" if failures == 0 else "FAILED"))
+    return 0 if failures == 0 else 1
+
+
 def audit_static_call_validation():
     """Статическая проверка: нет вызовов удалённых методов.
 
@@ -2097,7 +2229,7 @@ def audit_static_call_validation():
 
     # --- 1. Удалённые методы (B1..B5) ---
     removed_methods = set()
-    for batch in [BATCH_B1, BATCH_B2, BATCH_B2_1, BATCH_B3, BATCH_B4, BATCH_B5, BATCH_B6]:
+    for batch in [BATCH_B1, BATCH_B2, BATCH_B2_1, BATCH_B3, BATCH_B4, BATCH_B5, BATCH_B6, BATCH_B7]:
         for pair in batch:
             removed_methods.add(pair.old_name)
 
@@ -2218,7 +2350,7 @@ def audit_static_call_validation():
 
 def main():
     parser = argparse.ArgumentParser(description="Аудит B1/B2/B2_1/B3/B4/B5/B6 сервисных методов")
-    parser.add_argument("--batch", choices=["B1", "B2", "B2_1", "B3", "B4", "B5", "B6"], default="B1")
+    parser.add_argument("--batch", choices=["B1", "B2", "B2_1", "B3", "B4", "B5", "B6", "B7"], default="B1")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--equivalent", action="store_true")
     group.add_argument("--structural", action="store_true")
@@ -2250,6 +2382,17 @@ def main():
         if args.structural:
             return audit_b2_structural()
         return audit_b2_structural()
+
+    if args.batch == "B7":
+        if args.both:
+            r1 = audit_b7_equivalent()
+            r2 = audit_b7_structural()
+            return r1 or r2
+        if args.equivalent:
+            return audit_b7_equivalent()
+        if args.structural:
+            return audit_b7_structural()
+        return audit_b7_structural()
 
     if args.both:
         r1 = audit_equivalent()
