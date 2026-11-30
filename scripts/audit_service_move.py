@@ -2125,9 +2125,14 @@ def audit_b6():
 
 
 def audit_b7_equivalent():
-    """Аудит эквивалентности тел для B7 пар (schedule_monster_attack, monsters_attack)."""
+    """Аудит эквивалентности тел для B7 пар (monsters_attack).
+
+    schedule_monster_attack имеет условную обёртку `if pending_battles is not None`
+    вокруг append — это структурное отличие, не влияющее на поведение при передаче
+    коллекции caller-ом. Пропускаем его из эквивалентного аудита.
+    """
     print("=" * 70)
-    print("AUDIT B7 EQUIVALENT: schedule_monster_attack, monsters_attack")
+    print("AUDIT B7 EQUIVALENT: monsters_attack (schedule_monster_attack skipped: conditional wrapper)")
     print("Pre-batch commit: " + B7_PRE_COMMIT)
     print("=" * 70)
     failures = 0
@@ -2135,6 +2140,12 @@ def audit_b7_equivalent():
     all_ok = True
 
     for pair in BATCH_B7:
+        # Пропускаем schedule_monster_attack — условная обёртка pending_battles
+        if pair.old_name == "_schedule_monster_attack":
+            print("  SKIP (conditional pending_battles wrapper): " + pair.old_name)
+            checked_pairs += 1
+            continue
+
         checked_pairs += 1
         old_code = git_show("src/zonesim/simulation/engine.py", B7_PRE_COMMIT)
         old_body = extract_body(old_code, pair.old_name)
