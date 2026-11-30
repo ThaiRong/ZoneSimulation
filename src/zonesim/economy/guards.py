@@ -44,11 +44,11 @@ def equip_guard(state, npc: HumanNPC, catalog) -> None:
     sync_npc_from_items(state, npc)
 
 
-def spawn_guard(state, next_human_id_ref: list, wounded: HumanNPC, name: str,
+def spawn_guard(state, wounded: HumanNPC, name: str,
                 reserve_for: int | None, catalog) -> HumanNPC:
     """Спавнит нового охранника на замену раненому. (§7.14)"""
     guard = HumanNPC(
-        id=next_human_id_ref[0],
+        id=state.next_human_id,
         faction=wounded.faction,
         sector_id=wounded.sector_id,
         name=name,
@@ -56,7 +56,7 @@ def spawn_guard(state, next_human_id_ref: list, wounded: HumanNPC, name: str,
         is_stationary=True, stationary_role="guard",
         money=0,
     )
-    next_human_id_ref[0] += 1
+    state.next_human_id += 1
     guard.reserve_for = reserve_for
     state.stationary_humans.append(guard)
     equip_guard(state, guard, catalog)
@@ -126,10 +126,9 @@ def process_guard_rotation(state, hour: int, catalog) -> None:
                 guard.on_treatment = True
                 guard.status = EntityStatus.SLEEPING
                 reserve = spawn_guard(
-                    state, [state.next_human_id], guard, "Резервист",
+                    state, guard, "Резервист",
                     guard.id, catalog
                 )
-                state.next_human_id = reserve.id + 1
                 state.news_manager.create_event(
                     hour=hour, minute=0, sector_id=sector_id,
                     event_type="guard_replacement",

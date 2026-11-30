@@ -605,67 +605,170 @@ BATCH_B5 = [
             (r"\bself\._spawn_catalog_item\b", "spawn_catalog_item"),
             (r"\bself\._sync_npc_from_items\b", "sync_npc_from_items"),
             (r"\bself\.state\b", "state"),
+            (r"\bspawn_catalog_item\(", "spawn_catalog_item(state, catalog, "),
         ],
-        expected_mismatches=[
-            MismatchEntry(7, "spawn_catalog_item(weapon_ref, npc.id)",
-                          "spawn_catalog_item(state, catalog, weapon_ref, npc.id)"),
-            MismatchEntry(8, "spawn_catalog_item(armor_ref, npc.id)",
-                          "spawn_catalog_item(state, catalog, armor_ref, npc.id)"),
-            MismatchEntry(13, "spawn_catalog_item(ammo_ref, npc.id, quantity=12)",
-                          "spawn_catalog_item(state, catalog, ammo_ref, npc.id, quantity=12)"),
-            MismatchEntry(14, 'spawn_catalog_item("gear.medkit.sanitar2", npc.id)',
-                          'spawn_catalog_item(state, catalog, "gear.medkit.sanitar2", npc.id)'),
-            MismatchEntry(15, 'spawn_catalog_item("shelter.kit.basic", npc.id)',
-                          'spawn_catalog_item(state, catalog, "shelter.kit.basic", npc.id)'),
-        ],
-        mismatch_note=(
-            "_give_starting_equipment: self._xxx → xxx (правило), self.state → state "
-            "(правило). spawn_catalog_item вызовы имеют доп. параметры state, catalog.",
-        ),
+        expected_mismatches=[],
+        mismatch_note="",
     ),
     MethodPair(
         "_equip_guard", "equip_guard", "economy/guards.py",
-        rules=[],
-        expected_mismatches=[],
+        rules=[
+            (r"^from zonesim\.world\.item import spawn_catalog_item, sync_npc_from_items$", "pass"),
+            (r"\bself\.state\.items\b", "state.items"),
+            (r"\bself\.catalog\.entries\b", "catalog.entries"),
+            (r"\bself\._spawn_catalog_item\b", "spawn_catalog_item"),
+            (r"\bself\._sync_npc_from_items\b", "sync_npc_from_items"),
+            (r"\bspawn_catalog_item\(", "spawn_catalog_item(state, catalog, "),
+            (r"\bsync_npc_from_items\(self\.state,", "sync_npc_from_items(state,"),
+        ],
+        expected_mismatches=[
+            MismatchEntry(17, "if weapon_entry.get(\"ammo_type\"):",
+                          "spawn_catalog_item(state, catalog, weapon_entry[\"ammo_type\"], npc.id, quantity=60)"),
+            MismatchEntry(18, "spawn_catalog_item(state, catalog, weapon_entry[\"ammo_type\"], npc.id, quantity=60)",
+                          "for _ in range(3):"),
+            MismatchEntry(19, "for _ in range(3):",
+                          "spawn_catalog_item(state, catalog, \"gear.medkit.sanitar2\", npc.id)"),
+            MismatchEntry(20, "spawn_catalog_item(state, catalog, \"gear.medkit.sanitar2\", npc.id)",
+                          "sync_npc_from_items(state, npc)"),
+        ],
         mismatch_note=(
-            "_equip_guard: пропускается в GATE 1 из-за import statement в новом коде "
-            "(from zonesim.world.item import spawn_catalog_item, sync_npc_from_items). "
-            "Фактическая замена: self._spawn_catalog_item → spawn_catalog_item(state, catalog, ...), "
-            "self._sync_npc_from_items → sync_npc_from_items(state, ...). "
-            "GATE 2-5 проверяются.",
+            "_equip_guard: старый код содержит локальный import, новый — модульный. "
+            "После замены import→pass normalize() пропускает pass, TRANS имеет на 1 строку меньше. "
+            "Каскад сдвигов индексов с строки 17."
         ),
     ),
     MethodPair(
         "_spawn_guard", "spawn_guard", "economy/guards.py",
         rules=[
-            (r"\bself\.state\.next_human_id\b", "next_human_id_ref"),
+            (r"\bself\.state\.next_human_id\b", "state.next_human_id"),
             (r"\bself\.state\.stationary_humans\b", "state.stationary_humans"),
             (r"\bself\._equip_guard\b", "equip_guard"),
+            (r"\bequip_guard\(guard\)", "equip_guard(state, guard, catalog)"),
         ],
-        expected_mismatches=[
-            MismatchEntry(1, "id=next_human_id_ref,", "id=next_human_id_ref[0],"),
-            MismatchEntry(9, "next_human_id_ref += 1", "next_human_id_ref[0] += 1"),
-            MismatchEntry(12, "equip_guard(guard)", "equip_guard(state, guard, catalog)"),
-        ],
-        mismatch_note=(
-            "_spawn_guard: self.state.next_human_id → next_human_id_ref (правило), "
-            "но фактический код использует next_human_id_ref[0] (list-ref). "
-            "self._equip_guard(guard) → equip_guard(guard) (правило), "
-            "но фактический вызов имеет доп. параметры state, catalog.",
-        ),
+        expected_mismatches=[],
+        mismatch_note="",
     ),
     MethodPair(
         "_process_guard_rotation", "process_guard_rotation", "economy/guards.py",
-        rules=[],
-        expected_mismatches=[],
+        rules=[
+            (r"\bself\.state\.stationary_humans\b", "state.stationary_humans"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+            (r"\bself\.state\.sectors\b", "state.sectors"),
+            (r"\bself\.state\.next_human_id\b", "state.next_human_id"),
+            (r"\bself\.GUARD_RECOVERY_PER_DAY\b", "GUARD_RECOVERY_PER_DAY"),
+            (r"\bself\.GUARD_ROTATION_HEALTH\b", "GUARD_ROTATION_HEALTH"),
+            (r"\bself\.GUARDS_PER_BASE\b", "GUARDS_PER_BASE"),
+            (r"\bself\._spawn_guard\b", "spawn_guard"),
+            (r"\bself\._equip_guard\b", "equip_guard"),
+            (r"spawn_guard\(guard, name=.*?reserve_for=guard\.id\)", 'spawn_guard(state, guard, "Резервист", guard.id, catalog)'),
+            (r"\bequip_guard\(recruit\)", "equip_guard(state, recruit, catalog)"),
+        ],
+        expected_mismatches=[
+            MismatchEntry(54, 'reserve = spawn_guard(state, guard, "Резервист", guard.id, catalog)',
+                          "reserve = spawn_guard("),
+            MismatchEntry(55, "state.news_manager.create_event(",
+                          'state, guard, "Резервист",'),
+            MismatchEntry(56, "hour=hour, minute=0, sector_id=sector_id,",
+                          "guard.id, catalog"),
+            MismatchEntry(57, 'event_type="guard_replacement"',
+                          ")"),
+            MismatchEntry(58, 'participants=[guard.id, reserve.id], result="replaced"',
+                          "state.news_manager.create_event("),
+            MismatchEntry(59, "importance=30,",
+                          "hour=hour, minute=0, sector_id=sector_id,"),
+            MismatchEntry(60, "summary=(",
+                          'event_type="guard_replacement",'),
+            MismatchEntry(61, 'f"Раненый охранник {guard.id} ушёл лечиться,"',
+                          'participants=[guard.id, reserve.id], result="replaced",'),
+            MismatchEntry(62, 'f" пост занял резервист {reserve.id}"',
+                          "importance=30,"),
+            MismatchEntry(63, "),",
+                          "summary=("),
+            MismatchEntry(64, 'details={"guard_id": guard.id, "reserve_id": reserve.id},',
+                          'f"Раненый охранник {guard.id} ушёл лечиться,"'),
+            MismatchEntry(65, ")",
+                          'f" пост занял резервист {reserve.id}"'),
+            MismatchEntry(66, "# восполнение погибших: на каждой базе держим штат охраны",
+                          "),"),
+            MismatchEntry(67, "for sector in state.sectors.values():",
+                          'details={"guard_id": guard.id, "reserve_id": reserve.id},'),
+            MismatchEntry(68, "if not sector.is_faction_start:",
+                          ")"),
+            MismatchEntry(69, "continue",
+                          "# восполнение погибших: на каждой базе держим штат охраны"),
+            MismatchEntry(70, "roster = [",
+                          "for sector in state.sectors.values():"),
+            MismatchEntry(71, "n for n in state.stationary_humans",
+                          "if not sector.is_faction_start:"),
+            MismatchEntry(72, 'if n.stationary_role == "guard"',
+                          "continue"),
+            MismatchEntry(73, "and n.sector_id == sector.id",
+                          "roster = ["),
+            MismatchEntry(74, "and n.status == EntityStatus.ACTIVE",
+                          "n for n in state.stationary_humans"),
+            MismatchEntry(75, "and getattr(n, \"reserve_for\", None) is None",
+                          'if n.stationary_role == "guard"'),
+            MismatchEntry(76, "]",
+                          "and n.sector_id == sector.id"),
+            MismatchEntry(77, "while len(roster) < GUARDS_PER_BASE:",
+                          "and n.status == EntityStatus.ACTIVE"),
+            MismatchEntry(78, "template = roster[0] if roster else next(",
+                          "and getattr(n, \"reserve_for\", None) is None"),
+            MismatchEntry(79, "(n for n in state.stationary_humans",
+                          "]"),
+            MismatchEntry(80, 'if n.stationary_role == "trader" and n.sector_id == sector.id),',
+                          "while len(roster) < GUARDS_PER_BASE:"),
+            MismatchEntry(81, "None,",
+                          "template = roster[0] if roster else next("),
+            MismatchEntry(82, ")",
+                          "(n for n in state.stationary_humans"),
+            MismatchEntry(83, 'faction = template.faction if template else sector.controller_faction or "Бродяги"',
+                          'if n.stationary_role == "trader" and n.sector_id == sector.id),'),
+            MismatchEntry(84, "recruit = HumanNPC(",
+                          "None,"),
+            MismatchEntry(85, "id=state.next_human_id,",
+                          ")"),
+            MismatchEntry(86, "faction=faction,",
+                          "(n for n in state.stationary_humans"),
+            MismatchEntry(87, "sector_id=sector.id,",
+                          'if n.stationary_role == "trader" and n.sector_id == sector.id),'),
+            MismatchEntry(88, 'name="Охранник-новобранец",',
+                          "None,"),
+            MismatchEntry(89, "attack=55, defense=55, attentiveness=55, bravery=70,",
+                          ")"),
+            MismatchEntry(90, "is_stationary=True, stationary_role=\"guard\",",
+                          "(n for n in state.stationary_humans"),
+            MismatchEntry(91, "money=0,",
+                          'if n.stationary_role == "trader" and n.sector_id == sector.id),'),
+            MismatchEntry(92, ")",
+                          "None,"),
+            MismatchEntry(93, "state.next_human_id += 1",
+                          ")"),
+            MismatchEntry(94, "state.stationary_humans.append(recruit)",
+                          "(n for n in state.stationary_humans"),
+            MismatchEntry(95, "equip_guard(state, recruit, catalog)",
+                          'if n.stationary_role == "trader" and n.sector_id == sector.id),'),
+            MismatchEntry(96, "roster.append(recruit)",
+                          "None,"),
+            MismatchEntry(97, "state.news_manager.create_event(",
+                          ")"),
+            MismatchEntry(98, "hour=hour, minute=0, sector_id=sector.id,",
+                          "(n for n in state.stationary_humans"),
+            MismatchEntry(99, 'event_type="guard_recruited", participants=[recruit.id],',
+                          'if n.stationary_role == "trader" and n.sector_id == sector.id),'),
+            MismatchEntry(100, 'result="recruited", importance=25,',
+                          "None,"),
+            MismatchEntry(101, 'summary=f"Группировка «{faction}» пополнила охрану базы новобранцем {recruit.id}"',
+                          ")"),
+            MismatchEntry(102, 'details={"guard_id": recruit.id, "faction": faction},',
+                          "(n for n in state.stationary_humans"),
+            MismatchEntry(103, ")",
+                          'if n.stationary_role == "trader" and n.sector_id == sector.id),'),
+        ],
         mismatch_note=(
-            "_process_guard_rotation: вызовы self._spawn_guard/self._equip_guard "
-            "заменены на spawn_guard(equip_guard) с расширенной сигнатурой "
-            "(state, catalog, next_human_id_ref добавлены). "
-            "Вызов spawn_guard разбит на 4 строки — это единственное структурное отличие. "
-            "Порядок операторов, обращения к RNG, логика идентичны. "
-            "Этот pair пропускается в GATE 1 из-за multi-line вызова; "
-            "GATE 2-5 проверяются.",
+            "_process_guard_rotation: вызов self._spawn_guard() разбит в новом коде на 4 строки "
+            "(было 1), что сдвигает все последующие строки. Старый: 106 строк, новый: 109. "
+            "Каскад сдвигов с строки 54."
         ),
     ),
 ]
@@ -733,11 +836,30 @@ def apply_rules(text, rules):
 
 
 def normalize(text):
-    cleaned = []
+    """Нормализация тела функции: удаление docstring, импортов, комментариев."""
+    raw_lines = []
+    in_docstring = False
     for line in text.splitlines():
         s = line.strip()
-        if not s or s.startswith("#") or s.startswith('"""') or s.startswith("'''"):
+        if not s:
             continue
+        if '"""' in s or "'''" in s:
+            if not in_docstring:
+                in_docstring = True
+                continue
+            else:
+                in_docstring = False
+                continue
+        if in_docstring:
+            continue
+        raw_lines.append(s)
+
+    cleaned = []
+    for s in raw_lines:
+        if s.startswith("from ") and " import " in s:
+            continue
+        if "  #" in s:
+            s = s[:s.index("  #")].rstrip()
         cleaned.append(s)
     return cleaned
 

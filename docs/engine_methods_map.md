@@ -55,9 +55,9 @@
 | 42 | _process_distress_signals | 1066 | actions/signals | Обработка сигналов бедствия | actions/signals.py | 1, 7 |
 | 43 | _active_distress_for | 1107 | actions/signals | Самый свежий сигнал для группы | actions/signals.py | 1, 4, 5, 7 |
 | 44 | _aid_distress_group | 1130 | actions/signals | Помощь группе сигнала бедствия | actions/signals.py | 7 |
-| 45 | _equip_guard | 1174 | relations/guards | Экипировка охранника | relations/guards.py | 1 |
-| 46 | _process_guard_rotation | 1208 | relations/guards | Смена охранников базы | relations/guards.py | 1 |
-| 47 | _spawn_guard | 1322 | relations/guards | Создание NPC-охранника | relations/guards.py | 1 |
+| 45 | _equip_guard | 1174 | economy/guards | Экипировка охранника | economy/guards.py | 1 |
+| 46 | _process_guard_rotation | 1208 | economy/guards | Смена охранников базы | economy/guards.py | 1 |
+| 47 | _spawn_guard | 1322 | economy/guards | Создание NPC-охранника | economy/guards.py | 1 |
 | 48 | trade_price | 1338 | economy/pricing | Цена покупки у торговца | economy/pricing.py | 2, 7 |
 | 49 | _find_trader_for_item | 1360 | economy/trader | Поиск торговца по товару | economy/trader.py | 7 |
 | 50 | _purchase_plan | 1377 | economy/trader | План покупок группы | economy/trader.py | 7 |
@@ -71,11 +71,11 @@
 | 58 | _group_faction | 1660 | world/faction | Фракция группы | world/faction.py | 4 |
 | 59 | _exchange_knowledge | 1665 | knowledge/exchange | Обмен знаниями между группами | knowledge/exchange.py | 7 |
 | 60 | _barter_groups | 1686 | world/trade | Меновая торговля | world/trade.py | 7 |
-| 61 | _create_item | 1724 | world/items | Создание предмета | world/items.py | init |
-| 62 | _give_starting_equipment | 1751 | world/items | Стартовая экипировка NPC | world/items.py | 1 |
-| 63 | _spawn_catalog_item | 1770 | world/items | Спавн предмета из каталога | world/items.py | init |
-| 64 | _sync_npc_from_items | 1781 | world/items | Синхронизация NPC → предметы | world/items.py | 7 |
-| 65 | _sync_items_from_npc | 1804 | world/items | Синхронизация предметы → NPC | world/items.py | 7 |
+| 61 | _create_item | 1724 | world/item | Создание предмета | world/item.py | init |
+| 62 | _give_starting_equipment | 1751 | world/items | Стартовая экипировка NPC | world/item.py | 1 |
+| 63 | _spawn_catalog_item | 1770 | world/items | Спавн предмета из каталога | world/item.py | init |
+| 64 | _sync_npc_from_items | 1781 | world/items | Синхронизация NPC → предметы | world/item.py | 7 |
+| 65 | _sync_items_from_npc | 1804 | world/items | Синхронизация предметы → NPC | world/item.py | 7 |
 | 66 | _save_relation_snapshot | 1824 | relations/snapshot | Снимок отношений перед шагом | relations/snapshot.py | 1 |
 | 67 | _log_relation_change | 1832 | relations/journal | Запись изменения в журнал | relations/journal.py | 1 |
 | 68 | _check_and_journal_relations | 1845 | relations/journal | Проверка и запись изменений | relations/journal.py | 1 |

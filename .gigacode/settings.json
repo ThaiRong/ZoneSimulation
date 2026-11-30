@@ -35,7 +35,8 @@
       "Bash(move *)",
       "Bash(git reflog *)",
       "Bash(type *)",
-      "Bash(del *)"
+      "Bash(del *)",
+      "Bash(chcp *)"
     ]
   },
   "$version": 3
