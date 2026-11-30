@@ -72,8 +72,8 @@
 | 59 | _exchange_knowledge | 1665 | knowledge/exchange | Обмен знаниями между группами | knowledge/exchange.py | 7 |
 | 60 | _barter_groups | 1686 | world/trade | Меновая торговля | world/trade.py | 7 |
 | 61 | _create_item | 1724 | world/item | Создание предмета | world/item.py | init |
-| 62 | _give_starting_equipment | 1751 | world/items | Стартовая экипировка NPC | world/item.py | 1 |
-| 63 | _spawn_catalog_item | 1770 | world/items | Спавн предмета из каталога | world/item.py | init |
+| 62 | _give_starting_equipment | 1751 | world/item | Стартовая экипировка NPC | world/item.py | 1 |
+| 63 | _spawn_catalog_item | 1770 | world/item | Спавн предмета из каталога | world/item.py | init |
 | 64 | _sync_npc_from_items | 1781 | world/items | Синхронизация NPC → предметы | world/item.py | 7 |
 | 65 | _sync_items_from_npc | 1804 | world/items | Синхронизация предметы → NPC | world/item.py | 7 |
 | 66 | _save_relation_snapshot | 1824 | relations/snapshot | Снимок отношений перед шагом | relations/snapshot.py | 1 |

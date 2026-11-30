@@ -38,7 +38,8 @@ def equip_guard(state, npc: HumanNPC, catalog) -> None:
     armor = spawn_catalog_item(state, catalog, armor_entry["id"], npc.id)
     npc.equipped_weapon_id = weapon.id
     npc.equipped_armor_id = armor.id
-    spawn_catalog_item(state, catalog, weapon_entry["ammo_type"], npc.id, quantity=60)
+    if weapon_entry.get("ammo_type"):
+        spawn_catalog_item(state, catalog, weapon_entry["ammo_type"], npc.id, quantity=60)
     for _ in range(3):
         spawn_catalog_item(state, catalog, "gear.medkit.sanitar2", npc.id)
     sync_npc_from_items(state, npc)
@@ -125,10 +126,7 @@ def process_guard_rotation(state, hour: int, catalog) -> None:
             ):
                 guard.on_treatment = True
                 guard.status = EntityStatus.SLEEPING
-                reserve = spawn_guard(
-                    state, guard, "Резервист",
-                    guard.id, catalog
-                )
+                reserve = spawn_guard(state, guard, "Резервист", guard.id, catalog)
                 state.news_manager.create_event(
                     hour=hour, minute=0, sector_id=sector_id,
                     event_type="guard_replacement",
