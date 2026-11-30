@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from zonesim.monsters.behavior import species_value
 from zonesim.world.entity import Monster
+
+if TYPE_CHECKING:
+    from zonesim.simulation.state import SimulationState
 
 # Монстровые видовые силы (§11.2)
 _SPECIES_POWER_VALUE = {
@@ -13,6 +16,11 @@ _SPECIES_POWER_VALUE = {
     "scavenger_pack": 0.70,
     "large_migrator": 4.00,
 }
+
+# База — укрепление: бонус защиты обороняющихся (§7.16)
+BASE_FORTIFICATION_BONUS = 0.7
+# Монстры не атакуют, если конечная сила цели превышает их силу более чем вдвое
+MONSTER_ATTACK_POWER_LIMIT = 1.6
 
 
 def squad_power(members: list, items: dict[int, Any]) -> float:
@@ -48,3 +56,50 @@ def monster_group_power(members: list[Monster]) -> float:
             0.5 + monster.attack / 100
         ) * health * stamina
     return total * min(1.15, 1 + 0.03 * (len(members) - 1))
+
+
+def monsters_attack(
+    state: "SimulationState",
+    monsters: list["Monster"],
+    prey: list,
+    is_night: bool,
+) -> bool:
+    """Решают ли монстры атаковать жертву. (§11.2)
+
+    Решение по конечной силе отряда, а не только по здоровью и численности.
+    """
+    from zonesim.monsters.hunt import calculate_hunt_chance
+
+    predator = monsters[0]
+    species = species_value(predator)
+    health_share = sum(target.health_share for target in prey) / len(prey)
+    predator_health = sum(monster.health_share for monster in monsters) / len(monsters)
+    prey_is_monster = isinstance(prey[0], Monster)
+    if predator_health <= 0.35:
+        return False
+    if species == "territorial_predator" and len(monsters) == 1 and health_share > 0.8:
+        return False
+    if species == "scavenger_pack" and health_share > 0.6 and len(monsters) <= len(prey):
+        return False
+    if not prey_is_monster and health_share > 0.6 and len(monsters) < len(prey):
+        return False  # здоровая группа людей численно сильнее — не атаковать
+    # решение по конечной силе отряда, а не только по здоровью и численности
+    prey_power = squad_power(prey, state.items)
+    if not prey_is_monster:
+        sector = state.sectors.get(prey[0].sector_id)
+        if sector is not None and sector.is_faction_start:
+            prey_power *= 1.0 + BASE_FORTIFICATION_BONUS  # укрепление базы
+    predator_power = squad_power(monsters, state.items)
+    if predator_power <= 0:
+        return False
+    if prey_power > predator_power * MONSTER_ATTACK_POWER_LIMIT:
+        return False
+    chance = calculate_hunt_chance(
+        predator=predator,
+        prey_health_share=health_share,
+        prey_is_monster=prey_is_monster,
+        distance=0,
+        is_night=is_night,
+        group_advantage=len(monsters) - len(prey),
+    )
+    return state.rng.random() * 100 < chance

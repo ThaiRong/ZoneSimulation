@@ -3,7 +3,9 @@
 import pytest
 
 from zonesim.anomalies.core import Anomaly, AnomalyType
+from zonesim.combat.encounters import schedule_encounters, schedule_monster_attack
 from zonesim.combat.loot import Corpse
+from zonesim.combat.power import monsters_attack
 from zonesim.monsters.behavior import select_weakest_target, species_value
 from zonesim.monsters.movement import move_monster_groups
 from zonesim.monsters.hunt import should_pursue
@@ -166,7 +168,13 @@ class TestTargeting:
         engine._moved_monster_ids = set()
         engine.state.rng.random = lambda: 0.0
 
-        engine._schedule_encounters(is_night=False, hour=engine.state.time.hour)
+        schedule_encounters(
+            engine.state, is_night=False, hour=engine.state.time.hour,
+            pending_battles=engine._pending_battles,
+            combat_human_ids=engine._combat_human_ids,
+            combat_monster_ids=engine._combat_monster_ids,
+            feeding_claims=engine._feeding_claims,
+        )
 
         assert len(engine._pending_battles) == 1
         defenders = engine._pending_battles[0]["defenders"]
@@ -188,7 +196,7 @@ class TestSpeciesAttackRules:
             max_health=100,
         )
         engine.state.monsters.append(monster)
-        assert not engine._monsters_attack([monster], [npc], is_night=False)
+        assert not monsters_attack(engine.state, [monster], [npc], is_night=False)
 
     def test_territorial_pack_can_attack_healthy_human(self):
         engine = SimulationEngine(seed=42)
@@ -208,7 +216,7 @@ class TestSpeciesAttackRules:
         )
         engine.state.monsters.extend([first, second])
         engine.state.rng.random = lambda: 0.0
-        assert engine._monsters_attack([first, second], [npc], is_night=False)
+        assert monsters_attack(engine.state, [first, second], [npc], is_night=False)
 
 
 class TestMovement:
@@ -363,7 +371,10 @@ class TestBattleMemory:
         engine.state.rng.random = lambda: 0.1
         monkeypatch.setattr("zonesim.combat.should_attempt_retreat", lambda *a, **k: False)
 
-        engine._schedule_monster_attack(group, [monster], [npc], None, sector_id, False)
+        schedule_monster_attack(
+            engine.state, group, [monster], [npc], None, sector_id, False,
+            pending_battles=engine._pending_battles,
+        )
         engine._execute_battles(engine.state.time.hour)
 
         assert monster.target_id == npc.id
@@ -393,7 +404,13 @@ class TestFeeding:
 
         engine._phase4_monster_intentions(hour)
         assert group.intention == "feed"
-        engine._schedule_encounters(is_night=False, hour=engine.state.time.hour)
+        schedule_encounters(
+            engine.state, is_night=False, hour=engine.state.time.hour,
+            pending_battles=engine._pending_battles,
+            combat_human_ids=engine._combat_human_ids,
+            combat_monster_ids=engine._combat_monster_ids,
+            feeding_claims=engine._feeding_claims,
+        )
         assert engine._pending_battles == []
         assert engine._feeding_claims == {group.id: corpse.id}
 
@@ -434,7 +451,13 @@ class TestFeeding:
         engine.state.rng.random = lambda: 0.9
 
         engine._phase4_monster_intentions(engine.state.time.hour)
-        engine._schedule_encounters(is_night=False, hour=engine.state.time.hour)
+        schedule_encounters(
+            engine.state, is_night=False, hour=engine.state.time.hour,
+            pending_battles=engine._pending_battles,
+            combat_human_ids=engine._combat_human_ids,
+            combat_monster_ids=engine._combat_monster_ids,
+            feeding_claims=engine._feeding_claims,
+        )
 
         assert engine._pending_battles == []
         assert group.intention == "feed"
@@ -466,7 +489,13 @@ class TestFeeding:
         corpse = _add_corpse(engine, sector_id)
         engine.state.rng.random = lambda: 0.9
 
-        engine._schedule_encounters(is_night=False, hour=engine.state.time.hour)
+        schedule_encounters(
+            engine.state, is_night=False, hour=engine.state.time.hour,
+            pending_battles=engine._pending_battles,
+            combat_human_ids=engine._combat_human_ids,
+            combat_monster_ids=engine._combat_monster_ids,
+            feeding_claims=engine._feeding_claims,
+        )
 
         assert engine._feeding_claims == {strong_group.id: corpse.id}
         assert weak_group.intention == "roam"
@@ -501,7 +530,13 @@ class TestFeeding:
         corpse = _add_corpse(engine, sector_id)
         engine.state.rng.random = lambda: 0.9
 
-        engine._schedule_encounters(is_night=False, hour=engine.state.time.hour)
+        schedule_encounters(
+            engine.state, is_night=False, hour=engine.state.time.hour,
+            pending_battles=engine._pending_battles,
+            combat_human_ids=engine._combat_human_ids,
+            combat_monster_ids=engine._combat_monster_ids,
+            feeding_claims=engine._feeding_claims,
+        )
 
         assert engine._feeding_claims == {}
         assert len(engine._pending_battles) == 1
@@ -536,7 +571,13 @@ class TestMonsterVersusMonster:
         engine._phase4_monster_intentions(engine.state.time.hour)
         engine.state.rng.random = lambda: 0.0
 
-        engine._schedule_encounters(is_night=False, hour=engine.state.time.hour)
+        schedule_encounters(
+            engine.state, is_night=False, hour=engine.state.time.hour,
+            pending_battles=engine._pending_battles,
+            combat_human_ids=engine._combat_human_ids,
+            combat_monster_ids=engine._combat_monster_ids,
+            feeding_claims=engine._feeding_claims,
+        )
 
         monster_battles = [
             battle for battle in engine._pending_battles

@@ -3,6 +3,8 @@
 import pytest
 
 from zonesim.simulation.engine import SimulationEngine
+from zonesim.combat.encounters import schedule_monster_attack
+from zonesim.combat.power import monsters_attack
 from zonesim.simulation.phases import run_phase7_actions
 from zonesim.world.entity import EntityStatus
 from zonesim.world.item import ItemType
@@ -199,8 +201,10 @@ class TestGuardReplenishment:
         )
         monster = next(m for m in engine.state.monsters if m.status.value == "Активен")
         monster_group = engine.state.monster_groups[monster.group_id]
-        engine._schedule_monster_attack(
+        schedule_monster_attack(
+            engine.state,
             monster_group, [monster], [guard], None, base_sector.id, False,
+            pending_battles=engine._pending_battles,
         )
         engine._execute_battles(engine.state.time.hour)
         assert captured["defender_has_shelter"] is True
@@ -240,8 +244,10 @@ class TestGuardReplenishment:
         npc = engine.state.humans[0]
         monster = next(m for m in engine.state.monsters if m.status.value == "Активен")
         monster_group = engine.state.monster_groups[monster.group_id]
-        engine._schedule_monster_attack(
+        schedule_monster_attack(
+            engine.state,
             monster_group, [monster], [npc], None, open_sector.id, False,
+            pending_battles=engine._pending_battles,
         )
         engine._execute_battles(engine.state.time.hour)
         assert captured["defender_has_shelter"] is False
@@ -273,7 +279,7 @@ class TestMonsterAttackDecision:
         ]
         assert len(garrison) == 4
         engine.state.rng.random = lambda: 0.0
-        assert not engine._monsters_attack([monster], garrison, is_night=False)
+        assert not monsters_attack(engine.state, [monster], garrison, is_night=False)
 
     def test_monster_attacks_weakened_garrison(self):
         """Ослабленный гарнизон остаётся целью."""
@@ -289,7 +295,7 @@ class TestMonsterAttackDecision:
             guard.status = EntityStatus.DEAD
         garrison[0].health = int(garrison[0].max_health * 0.4)
         engine.state.rng.random = lambda: 0.0
-        assert engine._monsters_attack([monster], [garrison[0]], is_night=False)
+        assert monsters_attack(engine.state, [monster], [garrison[0]], is_night=False)
 
     def test_squad_power_counts_equipment(self):
         """Конечная сила людей растёт от лучшего оружия."""

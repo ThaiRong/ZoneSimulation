@@ -2,12 +2,14 @@
 
 Этап 3, Промпт 3.6: тело перенесено из engine.py в standalone функцию.
 Работает с SimulationContext, вспомогательные методы вызываются через ctx.engine_ref.
+Батч 7 (3.9-B7): schedule_encounters вынесен в combat/encounters.py.
 """
 
 from __future__ import annotations
 
 from zonesim.anomalies.core import AnomalyStatus
 from zonesim.anomalies.damage import apply_anomaly_damage, check_anomaly_contact
+from zonesim.combat.encounters import schedule_encounters
 from zonesim.world.shelter import process_emission_shelter_assault
 from zonesim.knowledge.fact import KnowledgeType
 from zonesim.knowledge import group_detector_bonus
@@ -80,6 +82,12 @@ def run_phase6_detections(ctx: SimulationContext) -> None:
         )
 
     engine._check_monster_anomaly_contacts(hour, is_night)
-    engine._schedule_encounters(is_night, hour)
+    schedule_encounters(
+        state, is_night, hour,
+        engine._pending_battles,
+        engine._combat_human_ids,
+        engine._combat_monster_ids,
+        engine._feeding_claims,
+    )
     # Штурм убежищ людьми в выброс (§12.7, условие B)
     process_emission_shelter_assault(state, hour, engine._pending_battles)
