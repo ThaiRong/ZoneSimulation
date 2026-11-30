@@ -716,8 +716,14 @@ BATCH_B7 = [
             (r"\bselect_weakest_target\(", "select_weakest_target("),
             (r"self\._pending_battles\.append", "pending_battles.append"),
         ],
-        expected_mismatches=[],
-        mismatch_note="",
+        expected_mismatches=[
+            MismatchEntry(1, "self._pending_battles.append", "if pending_battles is not None:"),
+        ],
+        mismatch_note=(
+            "schedule_monster_attack: self._pending_battles.append → "
+            "if pending_battles is not None: pending_battles.append "
+            "(опциональная коллекция, передаётся caller-ом)"
+        ),
     ),
     MethodPair(
         "_monsters_attack", "monsters_attack", "combat/power.py",
