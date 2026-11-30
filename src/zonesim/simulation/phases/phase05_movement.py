@@ -25,7 +25,8 @@ from zonesim.world.entity import EntityStatus
 from zonesim.world.faction import home_sector_id
 from zonesim.world.shelter import shelter_targets
 from zonesim.world.trails import trail_set
-from zonesim.actions.movement import walk
+from zonesim.actions.movement import walk, apply_human_move
+from zonesim.monsters.movement import move_monster_groups
 
 
 def run_phase5_movement(ctx: SimulationContext) -> None:
@@ -70,7 +71,7 @@ def run_phase5_movement(ctx: SimulationContext) -> None:
             if destination is not None:
                 cost = edge_cost(trails, group.sector_id, destination)
                 if cost <= 1.0 + 1e-9:
-                    engine._apply_human_move(group, members, [destination], npcs, hour)
+                    apply_human_move(state, group, members, [destination], npcs, hour, engine._moved_human_ids)
             continue
 
         # Для RESEARCH — не избегать секторов с аномалиями (цель — к ним!)
@@ -98,6 +99,6 @@ def run_phase5_movement(ctx: SimulationContext) -> None:
             continue
         path = walk(state, group.sector_id, target_ids, group_avoid, points=1.0)
         if path:
-            engine._apply_human_move(group, members, path, npcs, hour)
+            apply_human_move(state, group, members, path, npcs, hour, engine._moved_human_ids)
 
-    engine._move_monster_groups(hour)
+    move_monster_groups(state, hour, engine._moved_monster_ids)

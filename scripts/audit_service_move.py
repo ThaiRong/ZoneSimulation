@@ -654,6 +654,53 @@ BATCH_B5 = [
     ),
 ]
 
+# ============================================================
+# BATCH B6: Movement extraction (3.9-B6)
+# ============================================================
+B6_PRE_COMMIT = "b359ed8"
+
+BATCH_B6 = [
+    MethodPair(
+        "_apply_human_move", "apply_human_move", "actions/movement.py",
+        rules=[
+            (r"\bself\.state\.", "state."),
+            (r"\bself\._moved_human_ids\b", "moved_human_ids"),
+            (r"\bself\._check_blocked_trails\(", "check_blocked_trails(state, "),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_check_blocked_trails", "check_blocked_trails", "world/trails.py",
+        rules=[
+            (r"\bself\.state\.", "state."),
+            (r"\bblocked_trail_map\(self\.state\)", "blocked_trail_map(state)"),
+            (r"\bgroup_has_passage\(self\.state,", "group_has_passage(state,"),
+            (r"\bgroup_detector_bonus\(self\.state\)", "group_detector_bonus(state)"),
+            (r"\bcreate_corpse\(self\.state,", "create_corpse(state,"),
+            (r"\bset_unconscious_or_dead\(self\.state,", "set_unconscious_or_dead(state,"),
+            (r"\bset_unconscious_or_dead\(state,  victim,", "set_unconscious_or_dead(state, victim,"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_move_monster_groups", "move_monster_groups", "monsters/movement.py",
+        rules=[
+            (r"\bself\.state\.", "state."),
+            (r"\bself\.state,", "state,"),
+            (r"\btrail_set\(self\.state\)", "trail_set(state)"),
+            (r"\bmonster_group_members\(self\.state,", "monster_group_members(state,"),
+            (r"\bwalk\(self\.state,", "walk(state,"),
+            (r"\bself\._moved_monster_ids\s*=\s*set\(\)", "moved_monster_ids.clear()"),
+            (r"\bself\._moved_monster_ids\.add", "moved_monster_ids.add"),
+            (r"\bself\._check_blocked_trails\(", "check_blocked_trails(state, "),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+]
+
 
 def git_show(path, commit):
     result = subprocess.run(
@@ -1891,6 +1938,143 @@ def audit_b5():
     return 0 if all_ok else 1
 
 
+def audit_b6():
+    """Аудит батча B6: движение (3 метода)."""
+    print("=" * 70)
+    print("AUDIT BATCH B6: Movement (apply_human_move, check_blocked_trails, move_monster_groups)")
+    print("Pre-batch commit: " + B6_PRE_COMMIT)
+    print("=" * 70)
+
+    checked_pairs = 0
+    failures = 0
+    all_ok = True
+
+    for pair in BATCH_B6:
+        total_pairs = len(BATCH_B6)
+        sep = "-" * 60
+        print("")
+        print(sep)
+        print("PAIR: " + pair.old_name + " -> " + pair.new_name +
+              " (" + pair.target_module + ")")
+
+        old_code = git_show("src/zonesim/simulation/engine.py", B6_PRE_COMMIT)
+        old_body = extract_body(old_code, pair.old_name)
+        if old_body is None:
+            print("  ERROR: " + pair.old_name + " not found in git")
+            all_ok = False
+            failures += 1
+            continue
+        print("  OLD body: " + str(len(old_body.splitlines())) + " lines")
+
+        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if new_body is None:
+            print("  ERROR: " + pair.new_name + " not found in " + pair.target_module)
+            all_ok = False
+            failures += 1
+            continue
+        print("  NEW body: " + str(len(new_body.splitlines())) + " lines")
+
+        checked_pairs += 1
+
+        # apply rules to OLD code to transform it into NEW code style
+        old_applied = apply_rules(old_body, pair.rules)
+        # normalize
+        old_norm = normalize(old_applied)
+        new_norm = normalize(new_body)
+
+        # Check mismatches
+        pair_failures = 0
+        mismatches_found = []
+        new_idx = 0
+        old_idx = 0
+        while old_idx < len(old_norm) and new_idx < len(new_norm):
+            if old_norm[old_idx] != new_norm[new_idx]:
+                found = False
+                for em in pair.expected_mismatches:
+                    if em.operator_index == len(mismatches_found) + 1:
+                        actual_trans = old_norm[old_idx] if old_idx < len(old_norm) else "<MISSING>"
+                        actual_new = new_norm[new_idx] if new_idx < len(new_norm) else "<MISSING>"
+                        if mismatches_match(old_idx, actual_trans, actual_new, em):
+                            print("  MM" + str(len(mismatches_found) + 1) + ": " +
+                                  "TRANS: " + actual_trans + " | NEW: " + actual_new)
+                            found = True
+                            mismatches_found.append(em)
+                            old_idx += 1
+                            new_idx += 1
+                            break
+                if not found:
+                    print("  DIFF " + str(new_idx) + ": old=" + old_norm[old_idx] +
+                          " new=" + new_norm[new_idx])
+                    pair_failures += 1
+                    old_idx += 1
+                    new_idx += 1
+            else:
+                old_idx += 1
+                new_idx += 1
+
+        # trailing lines
+        while old_idx < len(old_norm):
+            print("  TRAIL old: " + old_norm[old_idx])
+            pair_failures += 1
+            old_idx += 1
+        while new_idx < len(new_norm):
+            print("  TRAIL new: " + new_norm[new_idx])
+            pair_failures += 1
+            new_idx += 1
+
+        # GATE 1: equivalent
+        if pair_failures > 0:
+            all_ok = False
+            failures += 1
+        print("  GATE 1 (equivalent): " + ("OK" if pair_failures == 0 else "DIFF"))
+
+        # GATE 2: removed from engine
+        engine_code_now = (SRC / "simulation" / "engine.py").read_text(encoding="utf-8")
+        has_method = "def " + pair.old_name in engine_code_now
+        if has_method:
+            print("  GATE 2 (removed from engine): FAIL (method still present)")
+            failures += 1
+            all_ok = False
+        else:
+            print("  GATE 2 (removed from engine): OK")
+
+        # GATE 3: no duplicates
+        mod_code = (SRC / pair.target_module).read_text(encoding="utf-8")
+        has_dup = ("def " + pair.new_name in mod_code
+                   and "def " + pair.old_name in engine_code_now)
+        if has_dup:
+            print("  GATE 3 (no duplicate): FAIL")
+            failures += 1
+            all_ok = False
+        else:
+            print("  GATE 3 (no duplicate): OK")
+
+    # GATE 4: LOST CALLS — checked_pairs == len(BATCH)
+    print("")
+    print("GATE 4 (lost calls): checked_pairs=" + str(checked_pairs) +
+          " / " + str(total_pairs))
+    if checked_pairs != total_pairs:
+        print("  FAIL: проверено " + str(checked_pairs) + " пар из " + str(total_pairs))
+        all_ok = False
+        failures += 1
+    else:
+        print("  OK")
+
+    # GATE 5: STATIC CALL VALIDATION
+    static_rc = audit_static_call_validation()
+
+    print("")
+    print("B6 AUDIT SUMMARY: " + str(checked_pairs) + " pairs checked, " +
+          str(failures) + " failures")
+    print("checked_pairs=" + str(checked_pairs) + " / " + str(total_pairs))
+    if all_ok and static_rc == 0:
+        print("B6 AUDIT PASSED")
+    else:
+        print("B6 AUDIT FAILED")
+    print("=" * 70)
+    return 0 if all_ok and static_rc == 0 else 1
+
+
 def audit_static_call_validation():
     """Статическая проверка: нет вызовов удалённых методов.
 
@@ -1913,7 +2097,7 @@ def audit_static_call_validation():
 
     # --- 1. Удалённые методы (B1..B5) ---
     removed_methods = set()
-    for batch in [BATCH_B1, BATCH_B2, BATCH_B2_1, BATCH_B3, BATCH_B4, BATCH_B5]:
+    for batch in [BATCH_B1, BATCH_B2, BATCH_B2_1, BATCH_B3, BATCH_B4, BATCH_B5, BATCH_B6]:
         for pair in batch:
             removed_methods.add(pair.old_name)
 
@@ -2033,8 +2217,8 @@ def audit_static_call_validation():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Аудит B1/B2/B2_1/B3/B4 сервисных методов")
-    parser.add_argument("--batch", choices=["B1", "B2", "B2_1", "B3", "B4", "B5"], default="B1")
+    parser = argparse.ArgumentParser(description="Аудит B1/B2/B2_1/B3/B4/B5/B6 сервисных методов")
+    parser.add_argument("--batch", choices=["B1", "B2", "B2_1", "B3", "B4", "B5", "B6"], default="B1")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--equivalent", action="store_true")
     group.add_argument("--structural", action="store_true")
@@ -2049,6 +2233,9 @@ def main():
 
     if args.batch == "B5":
         return audit_b5()
+
+    if args.batch == "B6":
+        return audit_b6()
 
     if args.batch == "B2_1":
         return audit_b2_1()

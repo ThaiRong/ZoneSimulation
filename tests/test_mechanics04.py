@@ -14,7 +14,8 @@ from zonesim.world.entity import EntityStatus
 from zonesim.world.item import create_item
 from zonesim.world.sector import get_distance
 from zonesim.world.trails import trail_set
-from zonesim.actions.movement import walk
+from zonesim.actions.movement import walk, apply_human_move
+from zonesim.monsters.movement import move_monster_groups
 from zonesim.knowledge.expiry import expire_findings
 
 from tests.test_actions_integration import _solo_group
@@ -102,7 +103,7 @@ class TestTrails:
         engine.state.anomalies[anomaly.id] = anomaly
         hour = engine.state.time.hour
         engine.state.rng.random = lambda: 0.9  # avoid_chance < 90 -> hit
-        engine._apply_human_move(group, [npc], [b], {npc.id: npc}, hour)
+        apply_human_move(engine.state, group, [npc], [b], {npc.id: npc}, hour, engine._moved_human_ids)
         assert npc.health < 1000
 
     def test_passage_knowledge_allows_crossing(self):
@@ -128,7 +129,7 @@ class TestTrails:
         )
         hour = engine.state.time.hour
         engine.state.rng.random = lambda: 0.9
-        engine._apply_human_move(group, [npc], [b], {npc.id: npc}, hour)
+        apply_human_move(engine.state, group, [npc], [b], {npc.id: npc}, hour, engine._moved_human_ids)
         assert npc.health == 1000
 
 

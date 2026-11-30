@@ -6,10 +6,17 @@ from typing import TYPE_CHECKING
 
 from zonesim.anomalies.emission import EMISSION_TRAIL_BLOCK_CHANCE
 from zonesim.ai import edge_key
+from zonesim.anomalies.damage import apply_anomaly_damage, check_anomaly_contact
+from zonesim.world.entity import EntityStatus
 
 if TYPE_CHECKING:
     from zonesim.simulation.state import SimulationState
     from zonesim.anomalies.core import AnomalyEntity
+    from zonesim.world.group import HumanGroup
+
+
+# Бонус обнаружения аномалий для местных видов монстров (§12.2)
+MONSTER_NATIVE_ANOMALY_BONUS = 25
 
 
 def trail_set(state) -> set[tuple[int, int]]:
@@ -76,3 +83,71 @@ def init_trails(state) -> None:
     }
     trails = [list(edge) for edge in sorted(edges) if state.rng.random() < 0.4]
     state.trails = trails
+
+
+def check_blocked_trails(
+    state,
+    group,
+    members: list,
+    crossed: list[tuple[int, int]],
+    hour: int,
+    is_monster: bool,
+) -> None:
+    """Перекрытые тропы: одна проверка на группу при переходе. (§10.5)"""
+    from zonesim.monsters.behavior import species_value
+    from zonesim.knowledge import group_detector_bonus
+    from zonesim.combat.loot import create_corpse
+    from zonesim.combat.results import set_unconscious_or_dead
+    from zonesim.world.entity import Monster
+
+    if not crossed:
+        return
+    blocked = blocked_trail_map(state)
+    is_night = state.time.is_night()
+    for edge in crossed:
+        anomaly = blocked.get(edge)
+        if anomaly is None:
+            continue
+        if not is_monster and group_has_passage(state, group, anomaly):
+            continue  # держатели прохода пересекают без проверки
+        attentiveness = max(member.attentiveness for member in members)
+        if is_monster:
+            bonus = (
+                0 if species_value(members[0]) == "large_migrator"
+                else MONSTER_NATIVE_ANOMALY_BONUS
+            )
+        else:
+            bonus = group_detector_bonus(state).get(group.id, 0)
+        contact = check_anomaly_contact(
+            entity_sector=members[0].sector_id,
+            anomaly=anomaly,
+            rng_func=state.rng.random,
+            attentiveness=attentiveness,
+            known_bonus=bonus,
+            is_night=is_night,
+        )
+        if contact["result"] != "hit":
+            continue
+        victim = state.rng.choice(members)
+        is_monster = isinstance(victim, Monster)
+        start = victim.health
+        result = apply_anomaly_damage(
+            victim.health, victim.max_health, anomaly, state.rng.random(),
+        )
+        victim.health = result["new_health"]
+        if is_monster:
+            if victim.health <= 0:
+                victim.status = EntityStatus.DEAD
+                create_corpse(state, victim, hour)
+        elif victim.health <= 0:
+            set_unconscious_or_dead(state, victim, start, hour, cause="anomaly")
+        state.news_manager.create_event(
+            hour=hour, minute=10, sector_id=victim.sector_id,
+            event_type="trail_block_hit",
+            participants=[victim.id], result="hit", importance=20,
+            summary=(
+                f"{'Монстр' if is_monster else 'NPC'} {victim.id} прошёл"
+                f" через блокированную тропу аномалии {anomaly.id}"
+            ),
+            details={"anomaly_id": anomaly.id, "edge": list(edge)},
+        )

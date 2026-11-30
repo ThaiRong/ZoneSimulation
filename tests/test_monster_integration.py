@@ -5,6 +5,7 @@ import pytest
 from zonesim.anomalies.core import Anomaly, AnomalyType
 from zonesim.combat.loot import Corpse
 from zonesim.monsters.behavior import select_weakest_target, species_value
+from zonesim.monsters.movement import move_monster_groups
 from zonesim.monsters.hunt import should_pursue
 from zonesim.persistence.serialization import state_to_dict
 from zonesim.simulation.engine import SimulationEngine
@@ -247,7 +248,7 @@ class TestMovement:
         territorial_group.intention = "return_home"
         scavenger_group.intention = "return_home"
 
-        engine._move_monster_groups(hour=engine.state.time.hour)
+        move_monster_groups(engine.state, hour=engine.state.time.hour, moved_monster_ids=engine._moved_monster_ids)
 
         assert territorial_group.sector_id == finish
         assert territorial.sector_id == finish
@@ -278,7 +279,7 @@ class TestMovement:
         group = engine.state.monster_groups[first.group_id]
         group.intention = "return_home"
 
-        engine._move_monster_groups(hour=engine.state.time.hour)
+        move_monster_groups(engine.state, hour=engine.state.time.hour, moved_monster_ids=engine._moved_monster_ids)
 
         assert group.sector_id == start
         assert first.sector_id == start
@@ -323,7 +324,7 @@ class TestPursuitMemory:
         assert group.target_id == npc.id
         assert group.target_sector_id == neighbor
 
-        engine._move_monster_groups(hour=engine.state.time.hour)
+        move_monster_groups(engine.state, hour=engine.state.time.hour, moved_monster_ids=engine._moved_monster_ids)
         assert group.sector_id == neighbor
 
         monster.target_memory_hour = hour - 13

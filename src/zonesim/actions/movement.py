@@ -159,3 +159,36 @@ def walk(
         if current in target_ids:
             break
     return path
+
+
+def apply_human_move(
+    state,
+    group: "HumanGroup",
+    members: list,
+    path: list[int],
+    npcs: dict[int],
+    hour: int,
+    moved_human_ids: set[int],
+) -> None:
+    """Применяет перемещение группы людей. (§10.4)"""
+    from zonesim.needs.sleep import update_stamina, STAMINA_COST_MOVEMENT
+    from zonesim.ai import edge_key
+    from zonesim.world.trails import check_blocked_trails
+
+    crossed = []
+    prev = group.sector_id
+    for sector_id in path:
+        crossed.append(edge_key(prev, sector_id))
+        prev = sector_id
+    group.sector_id = path[-1]
+    for npc in members:
+        npc.sector_id = group.sector_id
+        moved_human_ids.add(npc.id)
+        update_stamina(
+            npc, STAMINA_COST_MOVEMENT * len(path), "movement", state.time,
+        )
+        state.visit_memory.setdefault(npc.id, {})[group.sector_id] = hour
+    for prisoner_id in group.prisoners:
+        if prisoner_id in npcs:
+            npcs[prisoner_id].sector_id = group.sector_id
+    check_blocked_trails(state, group, members, crossed, hour, is_monster=False)
