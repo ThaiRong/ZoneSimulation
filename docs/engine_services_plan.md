@@ -874,7 +874,111 @@ monsters_attack                → combat/execution.py  (squad_power, calculate_
 
 **Ожидаемое уменьшение:** ~210 строк
 
-**Риски:** `schedule_encounters` содержит `in_combat_cooldown` (вложенный def) → техдолг, перенести def в отдельный хелпер. `resolve_feeding_competition` вызывает `_schedule_monster_attack` (батч 1) и `monster_group_power` (уже вынесен в B1).
+**Риски:** `schedule_encounters` содержит `in_combat_cooldown` (вложенный def) → техдолг, перенести def в отдельный хелпер. `resolve_feeding_competition` вызывает `_schedule_monster_attack` (в батче 7) и `monster_group_power` (уже вынесен в B1).
+
+---
+
+### Батч 7 — фактический состав (3.9-B7)
+
+**Дата фиксации (PRE_COMMIT):** e3f87ed (pre-batch)
+**Fork критерий:** метод вызывает ТОЛЬКО `self._<уже вынесенные>` (B1–B6)
+ или чистые внешние функции. **Вызовов `self._<ещё не вынесенный хелпер>` — 0.**
+
+### Фактический состав (4 метода)
+
+| # | Метод engine | Целевой модуль | Новая сигнатура | Зависимости (self._xxx) | Статус |
+|---|-------------|----------------|-----------------|------------------------|--------|
+| 1 | `_schedule_encounters` | `combat/encounters.py` | `schedule_encounters(state, is_night, hour, pending_battles, combat_human_ids, combat_monster_ids)` | `monster_group_members` (B1), `base_guards` (B3), `monsters_attack` (#3), `schedule_monster_attack` (#2), `in_combat_cooldown` (вложенный def) | ✅ ГОТОВ |
+| 2 | `_schedule_monster_attack` | `combat/encounters.py` | `schedule_monster_attack(state, attacker_group, attackers, defenders, defender_group_id, sector_id, defender_is_monster, defender_monster_group_id, feed_corpse_id, pending_battles)` | внешние `select_weakest_target`, state.time/rng | ✅ ГОТОВ |
+| 3 | `_monsters_attack` | `combat/power.py` | `monsters_attack(state, monsters, prey, is_night)` | `squad_power` (B1), `species_value` (внешняя), `calculate_hunt_chance` (внешняя) | ✅ ГОТОВ |
+| 4 | `_resolve_feeding_competition` | `monsters/feeding.py` | `resolve_feeding_competition(state, engaged_monsters, hour, pending_battles, feeding_claims)` | `monster_group_members` (B1), `monster_group_power` (B1), `schedule_monster_attack` (#2) | ✅ ГОТОВ |
+
+### Исключённые методы (зависят от невынесенных)
+
+| Метод | Причина исключения | Зависимость | Статус |
+|-------|-------------------|-------------|--------|
+| `_check_monster_anomaly_contacts` | вызывает `create_corpse` | `create_corpse` (B8) | ❌ техдолг (B8+) |
+
+### Зависимости методов
+
+```
+_schedule_encounters:
+  → monster_group_members       [B1, world/groups.py]
+  → base_guards                 [B3, combat/guards.py]
+  → monsters_attack             [в батче 7, combat/power.py]
+  → schedule_monster_attack     [в батче 7, combat/encounters.py]
+  → вложенный: in_combat_cooldown  [вложенный def, строка ~2383]
+  → читает: state.sectors, state.human_groups, state.monster_groups, state.stationary_humans, state.faction_relations, state.rng
+  → мутирует: pending_battles.clear() + .append, combat_human_ids.clear(), combat_monster_ids.clear(), feeding_claims.clear()
+
+_schedule_monster_attack:
+  → select_weakest_target       [внешняя, ai/hunt.py]
+  → читает: state.time.hour, state.rng
+  → мутирует: pending_battles.append()
+
+_monsters_attack:
+  → squad_power                 [B1, combat/power.py]
+  → species_value               [внешняя, monsters/behavior.py]
+  → calculate_hunt_chance       [внешняя, combat/base.py]
+  → читает: state.items, state.sectors, state.rng
+
+_resolve_feeding_competition:
+  → monster_group_members       [B1, world/groups.py]
+  → monster_group_power         [B1, combat/power.py]
+  → schedule_monster_attack     [в батче 7, combat/encounters.py]
+  → читает: state.monster_groups, state.corpses
+  → мутирует: pending_battles.append(), feeding_claims[]
+```
+
+### Коллекции движка — жизненный цикл
+
+| Атрибут | Кто ОБНУЛЯЕТ | Кто НАПОЛНЯЕТ | Кто ЧИТАЕТ | Способ передачи |
+|---------|-------------|---------------|------------|----------------|
+| `_pending_battles` | `_schedule_encounters` (строка 994, .clear()/[]) | `_schedule_encounters` (1100, append), `_schedule_monster_attack` (1153, append), `_resolve_feeding_competition` (1202, append) | `_execute_battles` (1490, for battle in _pending_battles) | параметр + мутация на месте |
+| `_combat_human_ids` | `_schedule_encounters` (995, set()) | `_apply_battle_result` (1658, .update()) | `_process_corpse_action` (1781), `_execute_battles` (не читает напрямую) | параметр + мутация на месте |
+| `_combat_monster_ids` | `_schedule_encounters` (996, set()) | `_apply_battle_result` (1662, .update()) | `_process_monster_feeding` (1825, 1858) | параметр + мутация на месте |
+| `_feeding_claims` | `_schedule_encounters` (997, {}) | `_resolve_feeding_competition` (1206, []) | `_process_monster_feeding` (1819, for group_id, corpse_id in _feeding_claims) | параметр + мутация на месте |
+
+### Вызывающие стороны
+
+| Вызов | Файл:строка | Станет |
+|-------|-------------|--------|
+| `engine._check_monster_anomaly_contacts(hour, is_night)` | `phases/phase06_detections.py:82` | `check_monster_anomaly_contacts(state, hour, is_night)` (но исключён — зависим от create_corpse) |
+| `engine._schedule_encounters(is_night, hour)` | `phases/phase06_detections.py:83` | `schedule_encounters(state, is_night, hour, engine._pending_battles, engine._combat_human_ids, engine._combat_monster_ids)` |
+
+### НЕ входят в Батч 7
+
+| Метод | Причина | Батч |
+|-------|---------|------|
+| `_execute_battles` | исполнение боя, не планирование | Батч 8 |
+| `_apply_battle_result` | исполнение боя, не планирование | Батч 8 |
+| `_check_monster_anomaly_contacts` | тянет `create_corpse` | Батч 8+ |
+| `_process_monster_feeding` | использует `_feeding_claims` + `_feed_manager` | Батч 10 |
+| `_process_monster_rest` | не планирование | Батч 10 |
+| `_process_corpse_action` | не планирование | Батч 10 |
+| `_unconscious_tick` | не планирование | Батч 3 |
+| `_damage_carried_valuables` | исполнение боя | Батч 8 |
+
+### Константы, переносимые из engine → целевые модули
+
+| Константа | Значение | Целевой модуль |
+|-----------|----------|----------------|
+| `COMBAT_COOLDOWN_HOURS` | `6` | `combat/encounters.py` |
+| `MONSTER_NATIVE_ANOMALY_BONUS` | `25` | `anomalies/contact.py` (для _check_monster_anomaly_contacts в B8) |
+| `BASE_FORTIFICATION_BONUS` | `0.7` | `combat/power.py` |
+| `MONSTER_ATTACK_POWER_LIMIT` | `1.6` | `combat/power.py` |
+
+### Вложенные функции
+
+| Метод | Вложенная функция | Свободные переменные | Где вызывается |
+|-------|-------------------|---------------------|----------------|
+| `_schedule_encounters` | `in_combat_cooldown(*groups)` | `hour`, `COMBAT_COOLDOWN_HOURS` | строки ~2383 (в цикле по monster_groups), ~2416, ~2449 |
+
+> `in_combat_cooldown` читает `hour` из объемлющей области и `COMBAT_COOLDOWN_HOURS` из глобала.
+> При переносе `hour` станет явным параметром функции, `COMBAT_COOLDOWN_HOURS` — константой модуля.
+> Вложенность сохраняется (def внутри def) для минимизации каскада изменений.
+
+---
 
 ### Батч 8: Бой — результаты
 
