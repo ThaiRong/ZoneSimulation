@@ -822,18 +822,45 @@ _process_guard_rotation:
 
 ### Батч 6: Движение
 
-**Методы (6):**
+**Методы (4):**
 
 ```
-walk                           → world/movement.py    (_trail_set property)
-apply_human_move               → world/movement.py    (_check_blocked_trails)
-check_blocked_trails           → world/trails.py      (_blocked_trail_map, _group_has_passage, _group_detector_bonus, _create_corpse, _set_unconscious_or_dead)
-move_monster_groups            → monsters/movement.py (_trail_set, _walk, _check_blocked_trails, _monster_group_members)
+apply_human_move               → actions/movement.py  (_check_blocked_trails)
+check_blocked_trails           → world/trails.py      (_blocked_trail_map, _group_has_passage, _group_detector_bonus, create_corpse, set_unconscious_or_dead)
+move_monster_groups            → monsters/movement.py (trail_set, walk, _check_blocked_trails, monster_group_members)
 ```
 
-**Ожидаемое уменьшение:** ~170 строк
+**Ожидаемое уменьшение:** ~140 строк
 
-**Риски:** `check_blocked_trails` вызывает `_create_corpse` и `_set_unconscious_or_dead` — уже из батчей 2-3. `move_monster_groups` вызывает `walk` и `check_blocked_trails`.
+**Риски:** `check_blocked_trails` вызывает `create_corpse` (B4) и `set_unconscious_or_dead` (B2). `move_monster_groups` вызывает `walk` и `check_blocked_trails` (оба в B6).
+`MONSTER_NATIVE_ANOMALY_BONUS` (engine.py:164) → перенести в `world/trails.py`, импортировать из engine.
+
+---
+
+### Батч 6 — фактический состав (3.9-B6)
+
+**Дата фиксации (PRE_COMMIT):** fbf3074 (B5.4)
+**Fork критерий:** метод вызывает ТОЛЬКО `self._<уже вынесенные>` (B1–B5)
+ или чистые внешние функции. **Вызовов `self._<ещё не вынесенный хелпер>` — 0.**
+
+### Фактический состав (3 метода)
+
+| # | Метод engine | Доменный модуль | Новая сигнатура | Зависимости (self._xxx) | Статус |
+|---|-------------|-----------------|-----------------|------------------------|--------|
+| 1 | `_apply_human_move` | `actions/movement.py` | `apply_human_move(state, group, members, path, npcs, hour, moved_human_ids)` | `update_stamina` (needs/sleep.py), `_check_blocked_trails` (в батче), `_moved_human_ids` (attribute) | ✅ ГОТОВ |
+| 2 | `_check_blocked_trails` | `world/trails.py` | `check_blocked_trails(state, group, members, crossed, hour, is_monster)` | `blocked_trail_map` (B3), `group_has_passage` (B3), `group_detector_bonus` (B3), `create_corpse` (B4), `set_unconscious_or_dead` (B2) | ✅ ГОТОВ |
+| 3 | `_move_monster_groups` | `monsters/movement.py` | `move_monster_groups(state, hour, moved_monster_ids)` | `get_distance` (external), `trail_set` (B2.1), `monster_group_members` (B3), `walk` (B3), `_check_blocked_trails` (в батче), `_moved_monster_ids` (attribute) | ✅ ГОТОВ |
+
+### Исключённые методы
+
+| Метод | Причина исключения | Зависимость | Статус |
+|-------|-------------------|-------------|--------|
+| `_check_monster_anomaly_contacts` | тянет `create_corpse` через свой код | `create_corpse` (B4 ✓), НО метод не относится к движению | ❌ техдолг (B7+) |
+
+> **Примечание:** `walk` УЖЕ вынесен в B3 (`actions/movement.py::walk`).
+> План §4 указал 6 методов, фактический состав — 3 метода.
+> `_moved_human_ids` и `_moved_monster_ids` — атрибуты engine, передаются как параметры.
+> `MONSTER_NATIVE_ANOMALY_BONUS` — константа engine.py:164, переносится в `world/trails.py`.
 
 ### Батч 7: Бой — планирование
 
