@@ -93,7 +93,7 @@
 | 81 | _group_detector_bonus | 2338 | knowledge/detection | Бонус обнаружения от детекторов | knowledge/detection.py | 4 |
 | 82 | _active_members | 2360 | world/groups | Активные члены группы | world/groups.py | 4, 5 |
 | 83 | _group_leader | 2367 | world/groups | Лидер группы | world/groups.py | 4 |
-| 84 | _consume_item | 2370 | world/items | Расход предмета | world/items.py | 7 |
+| 84 | _consume_item | 2370 | world/items | Расход предмета | world/item.py | 7 |
 | 85 | _phase5_movement | 2381 | phase/5_movement | Точка входа фазы 5: перемещение | phases/phase5_movement.py | 5 |
 | 86 | _walk | 2454 | actions/movement | Построение пути через рёбра графа | actions/movement.py | 5 |
 | 87 | _apply_human_move | 2481 | world/movement | Применение перемещения группы | deferred to B8 (depends on _create_corpse) | 5 |
