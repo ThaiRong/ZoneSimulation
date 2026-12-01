@@ -37,7 +37,9 @@
       "Bash(type *)",
       "Bash(del *)",
       "Bash(chcp *)",
-      "Bash(sha256sum *)"
+      "Bash(sha256sum *)",
+      "Bash(git rm *)",
+      "Bash(git restore *)"
     ]
   },
   "$version": 3
