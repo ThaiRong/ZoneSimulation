@@ -838,26 +838,29 @@ def audit_b2_1_equivalent():
     Сравнивает old метод из git против новой функции в domain модуле.
     """
     print("=" * 70)
-    print("AUDIT B2_1 EQUIVALENT: 8 duplicate elimination methods")
+    print("AUDIT B2_1 EQUIVALENT: duplicate elimination")
     print("Pre-batch commit: " + B2_1_PRE_COMMIT)
     print("=" * 70)
 
     all_ok = True
     total_pairs = len(BATCH_B2_1)
     skipped = 0
+    checked = 0
 
     for pair in BATCH_B2_1:
         old_code = git_show("src/zonesim/simulation/engine.py", B2_1_PRE_COMMIT)
         old_body = extract_body(old_code, pair.old_name)
         if old_body is None:
             # Метод уже удалён из engine.py к моменту B2_1
-            print(f"  SKIPPED (already removed): {pair.old_name} -> {pair.new_name}")
+            print("  SKIPPED (already removed): " + pair.old_name + " -> " + pair.new_name)
             skipped += 1
             continue
 
+        checked += 1
+
         new_body = extract_new_func_body(pair.target_module, pair.new_name)
         if new_body is None:
-            print(f"  ERROR: {pair.new_name} not in {pair.target_module}")
+            print("  ERROR: " + pair.new_name + " not in " + pair.target_module)
             all_ok = False
             continue
 
@@ -866,7 +869,7 @@ def audit_b2_1_equivalent():
         new_norm = normalize(new_body)
 
         if old_norm == new_norm:
-            print(f"  OK: {pair.old_name} -> {pair.new_name} (0 mismatches)")
+            print("  OK: " + pair.old_name + " -> " + pair.new_name + " (0 mismatches)")
         else:
             actual_mm = []
             max_len = max(len(old_norm), len(new_norm))
@@ -878,15 +881,28 @@ def audit_b2_1_equivalent():
 
             if pair.expected_mismatches:
                 # Маппинг на ожидаемые — OK
-                print(f"  OK (documented): {pair.old_name} -> {pair.new_name} "
-                      f"({len(actual_mm)} mismatches, note: {pair.mismatch_note[:80]})")
+                print("  OK (documented): " + pair.old_name + " -> " + pair.new_name +
+                      " (" + str(len(actual_mm)) + " mismatches, note: " + pair.mismatch_note[:80] + ")")
             else:
-                print(f"  MISMATCH: {pair.old_name} -> {pair.new_name} "
-                      f"({len(actual_mm)} ops)")
+                print("  MISMATCH: " + pair.old_name + " -> " + pair.new_name +
+                      " (" + str(len(actual_mm)) + " ops)")
                 all_ok = False
 
-    print(f"\n  checked_pairs: {total_pairs - skipped}/{total_pairs} "
-          f"(skipped: {skipped})")
+    # Сводка
+    print("")
+    print("  checked_pairs: " + str(checked) + "/" + str(total_pairs))
+    print("  skipped: " + str(skipped))
+
+    # Гейты сводки
+    if checked + skipped != total_pairs:
+        print("  FAIL: checked(" + str(checked) + ") + skipped(" + str(skipped) +
+              ") != total(" + str(total_pairs) + ")")
+        all_ok = False
+
+    if checked == 0:
+        print("  FAIL: checked_pairs == 0 — нет проверенных пар")
+        all_ok = False
+
     if all_ok:
         print("B2_1 EQUIVALENT OK")
     else:
