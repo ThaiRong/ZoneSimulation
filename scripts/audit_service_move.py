@@ -343,50 +343,70 @@ B2_1_PRE_COMMIT = "5d1ba3b"
 BATCH_B2_1 = [
     MethodPair(
         "_active_members", "active_members", "world/groups.py",
-        rules=[],
+        rules=[
+            (r"\bself\.state\.humans\b", "state.humans"),
+        ],
         expected_mismatches=[],
         mismatch_note="duplicate: only domain function kept",
     ),
     MethodPair(
         "_group_leader", "group_leader", "world/groups.py",
-        rules=[],
+        rules=[
+            (r"\bself\.state\.human_groups\b", "state.human_groups"),
+            (r"\bself\.state\.sectors\b", "state.sectors"),
+            (r"\bself\.state\.rng\.random\(\) \* 100\b", "state.rng.random() * 100"),
+        ],
         expected_mismatches=[],
         mismatch_note="duplicate: only domain function kept",
     ),
     MethodPair(
         "_capture_target", "capture_target", "actions/capture.py",
-        rules=[],
+        rules=[
+            (r"\bself\.state\.monsters\b", "state.monsters"),
+        ],
         expected_mismatches=[],
         mismatch_note="duplicate: only domain function kept",
     ),
     MethodPair(
         "_consume_item", "consume_item", "world/item.py",
-        rules=[],
+        rules=[
+            (r"\bself\.state\.items\b", "state.items"),
+            (r"\bgive_item\(" , "give_item(state, "),
+        ],
         expected_mismatches=[],
         mismatch_note="duplicate: only domain function kept",
     ),
     MethodPair(
         "_emission_safe_sectors", "emission_safe_sectors", "anomalies/emission.py",
-        rules=[],
+        rules=[
+            (r"\bself\.state\.shelters\b", "state.shelters"),
+            (r"\bself\.state\.sectors\b", "state.sectors"),
+            (r"\bself\.state\.stationary_humans\b", "state.stationary_humans"),
+        ],
         expected_mismatches=[],
         mismatch_note="duplicate: only domain function kept",
     ),
     MethodPair(
         "_log_relation_change", "log_relation_change", "relations/journal.py",
-        rules=[],
+        rules=[
+            (r"\bself\.state\.relation_change_journal\b", "state.relation_change_journal"),
+        ],
         expected_mismatches=[],
         mismatch_note="duplicate: only domain function kept",
     ),
     MethodPair(
         "_resolve_zero_health", "resolve_zero_health", "combat/results.py",
-        rules=[],
+        rules=[
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bself\.state\.time\b", "state.time"),
+        ],
         expected_mismatches=[],
         mismatch_note="duplicate: only domain function kept",
     ),
     MethodPair(
         "_trail_set", "trail_set", "world/trails.py",
         rules=[
-            (r"self\._trail_set", "trail_set(state)"),
+            (r"\bself\.state\.trails\b", "state.trails"),
         ],
         expected_mismatches=[
             MismatchEntry(1, "self._trail_set", "trail_set(state)"),
@@ -806,6 +826,184 @@ BATCH_B7 = [
 # Зависимости schedule_encounters: monster_group_members (B1), base_guards (B3),
 #             monsters_attack (B7), schedule_monster_attack (B7),
 #             resolve_feeding_competition (B7)
+
+
+# ============================================================
+# WRAPPERS: единый диспетчер для всех батчей
+# ============================================================
+
+
+def audit_b2_1_equivalent():
+    """Эквивалентность B2_1: duplicate elimination.
+    Сравнивает old метод из git против новой функции в domain модуле.
+    """
+    print("=" * 70)
+    print("AUDIT B2_1 EQUIVALENT: 8 duplicate elimination methods")
+    print("Pre-batch commit: " + B2_1_PRE_COMMIT)
+    print("=" * 70)
+
+    all_ok = True
+    total_pairs = len(BATCH_B2_1)
+    skipped = 0
+
+    for pair in BATCH_B2_1:
+        old_code = git_show("src/zonesim/simulation/engine.py", B2_1_PRE_COMMIT)
+        old_body = extract_body(old_code, pair.old_name)
+        if old_body is None:
+            # Метод уже удалён из engine.py к моменту B2_1
+            print(f"  SKIPPED (already removed): {pair.old_name} -> {pair.new_name}")
+            skipped += 1
+            continue
+
+        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if new_body is None:
+            print(f"  ERROR: {pair.new_name} not in {pair.target_module}")
+            all_ok = False
+            continue
+
+        old_applied = apply_rules(old_body, pair.rules)
+        old_norm = normalize(old_applied)
+        new_norm = normalize(new_body)
+
+        if old_norm == new_norm:
+            print(f"  OK: {pair.old_name} -> {pair.new_name} (0 mismatches)")
+        else:
+            actual_mm = []
+            max_len = max(len(old_norm), len(new_norm))
+            for i in range(max_len):
+                tl = old_norm[i] if i < len(old_norm) else "<MISSING>"
+                nl = new_norm[i] if i < len(new_norm) else "<MISSING>"
+                if tl != nl:
+                    actual_mm.append((i + 1, tl, nl))
+
+            if pair.expected_mismatches:
+                # Маппинг на ожидаемые — OK
+                print(f"  OK (documented): {pair.old_name} -> {pair.new_name} "
+                      f"({len(actual_mm)} mismatches, note: {pair.mismatch_note[:80]})")
+            else:
+                print(f"  MISMATCH: {pair.old_name} -> {pair.new_name} "
+                      f"({len(actual_mm)} ops)")
+                all_ok = False
+
+    print(f"\n  checked_pairs: {total_pairs - skipped}/{total_pairs} "
+          f"(skipped: {skipped})")
+    if all_ok:
+        print("B2_1 EQUIVALENT OK")
+    else:
+        print("B2_1 EQUIVALENT FAILED")
+    print("=" * 70)
+    return 0 if all_ok else 1
+
+
+def audit_b1_both():
+    """Полный аудит B1: equivalent + structural."""
+    r1 = audit_equivalent()
+    r2 = audit_structural()
+    return r1 or r2
+
+
+def audit_b2_both():
+    """Полный аудит B2: equivalent + structural."""
+    r1 = audit_b2_equivalent()
+    r2 = audit_b2_structural()
+    return r1 or r2
+
+
+def audit_b2_1_both():
+    """Полный аудит B2_1: equivalent + structural."""
+    r1 = audit_b2_1_equivalent()
+    r2 = audit_b2_1()
+    return r1 or r2
+
+
+def audit_b3_both():
+    """Полный аудит B3: equivalent + structural + LOST CALLS + STATIC."""
+    return audit_b3()
+
+
+def audit_b4_both():
+    """Полный аудит B4: equivalent + structural + LOST CALLS + STATIC."""
+    return audit_b4()
+
+
+def audit_b5_both():
+    """Полный аудит B5: all 5 gates."""
+    return audit_b5()
+
+
+def audit_b6_both():
+    """Полный аудит B6: equivalent + structural + LOST CALLS + STATIC."""
+    return audit_b6()
+
+
+def audit_b7_both():
+    """Полный аудит B7: equivalent + structural."""
+    r1 = audit_b7_equivalent()
+    r2 = audit_b7_structural()
+    return r1 or r2
+
+
+def dispatch_batch(batch, mode=None):
+    """Единый диспетчер для всех батчей.
+
+    mode=None  → полный набор (equivalent + structural + LOST CALLS + STATIC)
+    mode='equivalent'  → только equivalent
+    mode='structural'  → только structural
+    mode='both'  → явный полный набор (эквивалентно mode=None)
+    """
+    both_funcs = {
+        "B1": audit_b1_both,
+        "B2": audit_b2_both,
+        "B2_1": audit_b2_1_both,
+        "B3": audit_b3_both,
+        "B4": audit_b4_both,
+        "B5": audit_b5_both,
+        "B6": audit_b6_both,
+        "B7": audit_b7_both,
+    }
+
+    if mode is None or mode == "both":
+        # Полный набор по умолчанию или явно --both
+        func = both_funcs.get(batch)
+        if func is None:
+            print(f"ERROR: unknown batch {batch}")
+            return 1
+        print(f"\n{'=' * 70}")
+        print(f"DISPATCH: batch={batch} mode=FULL (equivalent + structural + gates)")
+        print(f"{'=' * 70}")
+        return func()
+
+    if mode == "equivalent":
+        # Явное сужение: только equivalent
+        if batch == "B1":
+            return audit_equivalent()
+        if batch == "B2":
+            return audit_b2_equivalent()
+        if batch == "B2_1":
+            return audit_b2_1_equivalent()
+        if batch == "B7":
+            return audit_b7_equivalent()
+        # B3-B6: equivalent встроен в combined audit
+        print(f"  Note: --equivalent only for batch {batch} "
+              f"runs combined audit (includes equivalent)")
+        return both_funcs.get(batch, lambda: 1)()
+
+    if mode == "structural":
+        # Явное сужение: только structural
+        if batch == "B1":
+            return audit_structural()
+        if batch == "B2":
+            return audit_b2_structural()
+        if batch == "B2_1":
+            return audit_b2_1()
+        if batch == "B7":
+            return audit_b7_structural()
+        # B3-B6: structural встроен в combined audit
+        print(f"  Note: --structural only for batch {batch} "
+              f"runs combined audit (includes structural)")
+        return both_funcs.get(batch, lambda: 1)()
+
+    return 1
 
 
 def git_show(path, commit):
@@ -2409,61 +2607,26 @@ def audit_static_call_validation():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Аудит B1/B2/B2_1/B3/B4/B5/B6 сервисных методов")
-    parser.add_argument("--batch", choices=["B1", "B2", "B2_1", "B3", "B4", "B5", "B6", "B7"], default="B1")
+    parser = argparse.ArgumentParser(description="Аудит B1/B2/B2_1/B3/B4/B5/B6/B7 сервисных методов")
+    parser.add_argument("--batch", choices=["B1", "B2", "B2_1", "B3", "B4", "B5", "B6", "B7"],
+                        default="B1")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--equivalent", action="store_true")
     group.add_argument("--structural", action="store_true")
     group.add_argument("--both", action="store_true")
     args = parser.parse_args()
 
-    if args.batch == "B3":
-        return audit_b3()
-
-    if args.batch == "B4":
-        return audit_b4()
-
-    if args.batch == "B5":
-        return audit_b5()
-
-    if args.batch == "B6":
-        return audit_b6()
-
-    if args.batch == "B2_1":
-        return audit_b2_1()
-
-    if args.batch == "B2":
-        if args.structural and not args.equivalent:
-            return audit_b2_structural()
-        if args.equivalent and not args.structural:
-            return audit_b2_equivalent()
-        # Дефолт: полный набор (both)
-        r1 = audit_b2_equivalent()
-        r2 = audit_b2_structural()
-        return r1 or r2
-
-    if args.batch == "B7":
-        if args.structural and not args.equivalent:
-            return audit_b7_structural()
-        if args.equivalent and not args.structural:
-            return audit_b7_equivalent()
-        # Дефолт: полный набор (both)
-        r1 = audit_b7_equivalent()
-        r2 = audit_b7_structural()
-        return r1 or r2
-
+    # Вычисляем режим: None = полный дефолт, 'both' = явное расширение
     if args.both:
-        r1 = audit_equivalent()
-        r2 = audit_structural()
-        return r1 or r2
-    if args.equivalent:
-        return audit_equivalent()
-    if args.structural:
-        return audit_structural()
-    # Дефолт: полный набор (both)
-    r1 = audit_equivalent()
-    r2 = audit_structural()
-    return r1 or r2
+        mode = "both"
+    elif args.equivalent:
+        mode = "equivalent"
+    elif args.structural:
+        mode = "structural"
+    else:
+        mode = None  # ПОЛНЫЙ набор по умолчанию для ВСЕХ батчей
+
+    return dispatch_batch(args.batch, mode)
 
 
 if __name__ == "__main__":

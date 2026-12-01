@@ -41,7 +41,9 @@
       "Bash(git rm *)",
       "Bash(git restore *)",
       "Bash(python3 *)",
-      "Bash(select-string *)"
+      "Bash(select-string *)",
+      "Bash(do *)",
+      "Bash(done)"
     ]
   },
   "$version": 3
