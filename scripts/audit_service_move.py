@@ -742,17 +742,16 @@ BATCH_B7 = [
             # self.state.* → state.*
             (r"\bself\.state\.monster_groups\b", "state.monster_groups"),
             (r"\bself\.state\.corpses\b", "state.corpses"),
-            # вызовы вынесенных функций
+            # monster_group_members(self.state, → monster_group_members(state,
             (r"\bmonster_group_members\(self\.state,", "monster_group_members(state,"),
             (r"\bmonster_group_power\(item\[1\]\)", "monster_group_power(item[1])"),
             (r"\bmonster_group_power\(strongest\[1\]\)", "monster_group_power(strongest[1])"),
             (r"\bmonster_group_power\(challenger\[1\]\)", "monster_group_power(challenger[1])"),
-            # self._schedule_monster_attack(\n    strongest[0], ...) →
-            #   schedule_monster_attack(\nstate,\nstrongest[0], ...)
-            # [\r\n]+ matches newline, replacement \n = actual newline, state,\n puts state on separate line
-            (r"self\._schedule_monster_attack\([\r\n]+", "schedule_monster_attack(\nstate,\n"),
+            # self._schedule_monster_attack( → schedule_monster_attack(state, ...pending_battles)
+            # OLD: self._schedule_monster_attack(\n                        strongest[0], strongest[1], challenger[1], None,\n                        strongest[0].sector_id, True,\n                        defender_monster_group_id=challenger[0].id,\n                        feed_corpse_id=corpse_id,\n                    )
+            (r"self\._schedule_monster_attack\([\r\n]+(\s+)strongest\[0\], strongest\[1\], challenger\[1\], None,[\r\n]+(\s+)strongest\[0\]\.sector_id, True,[\r\n]+(\s+)defender_monster_group_id=challenger\[0\]\.id,[\r\n]+(\s+)feed_corpse_id=corpse_id,",
+             "schedule_monster_attack(\n\\1state,\n\\1strongest[0], strongest[1], challenger[1], None,\n\\2strongest[0].sector_id, True,\n\\3defender_monster_group_id=challenger[0].id,\n\\4feed_corpse_id=corpse_id,\n\\4pending_battles=pending_battles,"),
             # self._feeding_claims[...] → feeding_claims[...]
-            # NOTE: pattern matches self._feeding_claims[ (open bracket), not []
             (r"self\._feeding_claims\[(?=[^\]]+\])", "feeding_claims["),
         ],
         expected_mismatches=[],
@@ -777,59 +776,29 @@ BATCH_B7 = [
             (r"\bbase_guards\(self\.state,", "base_guards(state,"),
             # self._monsters_attack(...) → monsters_attack(state, ...)
             (r"self\._monsters_attack\(", "monsters_attack(state, "),
-            # self._schedule_monster_attack(...) → schedule_monster_attack(state, ...)
-            # Multi-line вызов в _resolve_feeding_competition:
-            # self._schedule_monster_attack(\n    strongest[0], ...)
-            # NOTE: replacement uses regular string so \n = actual newline, \\1 = backreference
-            (r"self\._schedule_monster_attack\([\r\n]+(\s+)", "schedule_monster_attack(\n\\1state,\n\\1"),
-            # Multi-line вызовы в _schedule_encounters:
-            # Call 1: self._schedule_monster_attack(\n            monster_group, monsters, target_members + guards,\n            target_group.id, sector_id, False,
+            # Call 1: self._schedule_monster_attack(\n                            monster_group, monsters, target_members + guards,\n                            target_group.id, sector_id, False,
             (r"self\._schedule_monster_attack\([\r\n]+(\s+)monster_group, monsters, target_members \+ guards,[\r\n]+(\s+)target_group\.id, sector_id, False,",
-             "schedule_monster_attack(\n\\1state,\n\\1monster_group, monsters, target_members + guards,\n\\2target_group.id, sector_id, False,"),
-            # Call 2: self._schedule_monster_attack(\n            monster_group, monsters, guards, None, sector_id, False,\n        )
-            # NOTE: use \s* (zero or more) because dedent may remove all indent
-            (r"self\._schedule_monster_attack\([\r\n]+(\s*)monster_group, monsters, guards, None, sector_id, False,[\r\n]+(\s*)\)",
-             "schedule_monster_attack(\n\\1state,\n\\1monster_group, monsters, guards, None, sector_id, False,\n\\2pending_battles=pending_battles,\n\\2)"),
-            # Call 3: self._schedule_monster_attack(\n                    attacker_group, attackers, defenders, None, sector_id, True,\n                        defender_monster_group_id=...
-            (r"self\._schedule_monster_attack\([\r\n]+(\s+)attacker_group, attackers, defenders, None, sector_id, True,[\r\n]+(\s+)defender_monster_group_id=",
-             "schedule_monster_attack(\n\\1state,\n\\1attacker_group, attackers, defenders, None, sector_id, True,\n\\2defender_monster_group_id="),
+             "schedule_monster_attack(\n\\1state,\n\\1monster_group, monsters, target_members + guards,\n\\2target_group.id, sector_id, False,\n\\2pending_battles=pending_battles,"),
+            # Call 2: self._schedule_monster_attack(\n                            monster_group, monsters, guards, None, sector_id, False,
+            (r"self\._schedule_monster_attack\([\r\n]+(\s+)monster_group, monsters, guards, None, sector_id, False,",
+             "schedule_monster_attack(\n\\1state,\n\\1monster_group, monsters, guards, None, sector_id, False,\n\\1pending_battles=pending_battles,"),
+            # Call 3: self._schedule_monster_attack(\n                        attacker_group, attackers, defenders, None, sector_id, True,\n                        defender_monster_group_id=defender_group.id,
+            (r"self\._schedule_monster_attack\([\r\n]+(\s+)attacker_group, attackers, defenders, None, sector_id, True,[\r\n]+(\s+)defender_monster_group_id=defender_group\.id,",
+             "schedule_monster_attack(\n\\1state,\n\\1attacker_group, attackers, defenders, None, sector_id, True,\n\\2defender_monster_group_id=defender_group.id,\n\\2feed_corpse_id=None,\n\\2pending_battles=pending_battles,"),
             # self._resolve_feeding_competition(engaged_monsters, hour) →
             #   resolve_feeding_competition(state, engaged_monsters, hour, pending_battles, feeding_claims)
-            # Старый вызов: self._resolve_feeding_competition(engaged_monsters, hour)
-            # Новый вызов: resolve_feeding_competition(state, engaged_monsters, hour, pending_battles, feeding_claims)
-            (r"self\._resolve_feeding_competition\(", "resolve_feeding_competition(state, "),
+            (r"self\._resolve_feeding_competition\((\s*engaged_monsters, hour\s*)\)",
+             "resolve_feeding_competition(\n    state, \\1, pending_battles, feeding_claims,\n)"),
             # self._pending_battles.append(...) → pending_battles.append(...)
             (r"self\._pending_battles\.append", "pending_battles.append"),
             # Коллекции: = [] / = set() / = {} → .clear() на переданных коллекциях
-            (r"self\._pending_battles = \[\]", "pending_battles.clear()"),
-            (r"self\._combat_human_ids = set\(\)", "combat_human_ids.clear()"),
-            (r"self\._combat_monster_ids = set\(\)", "combat_monster_ids.clear()"),
-            (r"self\._feeding_claims = \{\}", "feeding_claims.clear()"),
-            # type annotation: in_combat_cooldown(*groups) → (*groups: Any)
-            (r"def in_combat_cooldown\(\*groups\) -> bool:", "def in_combat_cooldown(*groups: Any) -> bool:"),
-            # resolve_feeding_competition вызывается в конце — добавить закрывающие аргументы
-            # Старый вызов был: self._resolve_feeding_competition(engaged_monsters, hour)
-            # Новый: resolve_feeding_competition(state, engaged_monsters, hour, pending_battles, feeding_claims)
-            # Заменяем (engaged_monsters, hour) на (state, engaged_monsters, hour, pending_battles, feeding_claims)
+            (r"\bself\._pending_battles = \[\]", "pending_battles.clear()"),
+            (r"\bself\._combat_human_ids = set\(\)", "combat_human_ids.clear()"),
+            (r"\bself\._combat_monster_ids = set\(\)", "combat_monster_ids.clear()"),
+            (r"\bself\._feeding_claims = \{\}", "feeding_claims.clear()"),
         ],
-        expected_mismatches=[
-            # resolve_feeding_competition call at end: adds pending_battles, feeding_claims
-            MismatchEntry(
-                1,
-                "resolve_feeding_competition(state, engaged_monsters, hour)",
-                "resolve_feeding_competition(state, engaged_monsters, hour, pending_battles, feeding_claims)",
-            ),
-            # Call 2 (guards path): self._schedule_monster_attack(monster_group, ...) — regex didn't transform
-            MismatchEntry(
-                2,
-                "self._schedule_monster_attack(monster_group, monsters, guards, None, sector_id, False,",
-                "schedule_monster_attack(state, monster_group, monsters, guards, None, sector_id, False,",
-            ),
-        ],
-        mismatch_note=(
-            "schedule_encounters: Call 2 (guards path) not transformed by regex. "
-            "resolve_feeding_competition call adds pending_battles/feeding_claims."
-        ),
+        expected_mismatches=[],
+        mismatch_note="",
     ),
 ]
 

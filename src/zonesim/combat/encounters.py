@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from zonesim.simulation.state import SimulationState
@@ -83,7 +83,7 @@ def schedule_encounters(
     engaged_groups: set[int] = set()
     engaged_monsters: set[int] = set()
 
-    def in_combat_cooldown(*groups: Any) -> bool:
+    def in_combat_cooldown(*groups) -> bool:
         return any(
             hour - getattr(group, "last_combat_hour", -100) < COMBAT_COOLDOWN_HOURS
             for group in groups
