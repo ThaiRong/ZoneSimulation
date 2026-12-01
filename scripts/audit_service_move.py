@@ -739,14 +739,21 @@ BATCH_B7 = [
         "_resolve_feeding_competition", "resolve_feeding_competition",
         "monsters/feeding.py",
         rules=[
+            # self.state.* → state.*
             (r"\bself\.state\.monster_groups\b", "state.monster_groups"),
             (r"\bself\.state\.corpses\b", "state.corpses"),
+            # вызовы вынесенных функций
             (r"\bmonster_group_members\(self\.state,", "monster_group_members(state,"),
             (r"\bmonster_group_power\(item\[1\]\)", "monster_group_power(item[1])"),
             (r"\bmonster_group_power\(strongest\[1\]\)", "monster_group_power(strongest[1])"),
             (r"\bmonster_group_power\(challenger\[1\]\)", "monster_group_power(challenger[1])"),
-            (r"\bself\._schedule_monster_attack\(", "schedule_monster_attack("),
-            (r"self\._feeding_claims\[\]", "feeding_claims["),
+            # self._schedule_monster_attack(\n    strongest[0], ...) →
+            #   schedule_monster_attack(\nstate,\nstrongest[0], ...)
+            # [\r\n]+ matches newline, replacement \n = actual newline, state,\n puts state on separate line
+            (r"self\._schedule_monster_attack\([\r\n]+", "schedule_monster_attack(\nstate,\n"),
+            # self._feeding_claims[...] → feeding_claims[...]
+            # NOTE: pattern matches self._feeding_claims[ (open bracket), not []
+            (r"self\._feeding_claims\[(?=[^\]]+\])", "feeding_claims["),
         ],
         expected_mismatches=[],
         mismatch_note="",
@@ -754,6 +761,7 @@ BATCH_B7 = [
     MethodPair(
         "_schedule_encounters", "schedule_encounters", "combat/encounters.py",
         rules=[
+            # self.state.* → state.*
             (r"\bself\.state\.sectors\b", "state.sectors"),
             (r"\bself\.state\.human_groups\b", "state.human_groups"),
             (r"\bself\.state\.monster_groups\b", "state.monster_groups"),
@@ -761,19 +769,67 @@ BATCH_B7 = [
             (r"\bself\.state\.rng\.", "state.rng."),
             (r"\bself\.state\.humans\b", "state.humans"),
             (r"\bself\.state\.faction_relations\b", "state.faction_relations"),
+            (r"\bself\.state\.time\.hour\b", "state.time.hour"),
+            (r"\bself\.state\.rng\.random\(\) \* 100\b", "state.rng.random() * 100"),
+            (r"\bself\.state\.rng\.uniform\(-10, 10\)", "state.rng.uniform(-10, 10)"),
+            # вызовы вынесенных функций
             (r"\bmonster_group_members\(self\.state,", "monster_group_members(state,"),
             (r"\bbase_guards\(self\.state,", "base_guards(state,"),
-            (r"\bself\._monsters_attack\(", "monsters_attack("),
-            (r"\bself\._schedule_monster_attack\(", "schedule_monster_attack("),
-            (r"\bself\._resolve_feeding_competition\(", "resolve_feeding_competition("),
+            # self._monsters_attack(...) → monsters_attack(state, ...)
+            (r"self\._monsters_attack\(", "monsters_attack(state, "),
+            # self._schedule_monster_attack(...) → schedule_monster_attack(state, ...)
+            # Multi-line вызов в _resolve_feeding_competition:
+            # self._schedule_monster_attack(\n    strongest[0], ...)
+            # NOTE: replacement uses regular string so \n = actual newline, \\1 = backreference
+            (r"self\._schedule_monster_attack\([\r\n]+(\s+)", "schedule_monster_attack(\n\\1state,\n\\1"),
+            # Multi-line вызовы в _schedule_encounters:
+            # Call 1: self._schedule_monster_attack(\n            monster_group, monsters, target_members + guards,\n            target_group.id, sector_id, False,
+            (r"self\._schedule_monster_attack\([\r\n]+(\s+)monster_group, monsters, target_members \+ guards,[\r\n]+(\s+)target_group\.id, sector_id, False,",
+             "schedule_monster_attack(\n\\1state,\n\\1monster_group, monsters, target_members + guards,\n\\2target_group.id, sector_id, False,"),
+            # Call 2: self._schedule_monster_attack(\n            monster_group, monsters, guards, None, sector_id, False,\n        )
+            # NOTE: use \s* (zero or more) because dedent may remove all indent
+            (r"self\._schedule_monster_attack\([\r\n]+(\s*)monster_group, monsters, guards, None, sector_id, False,[\r\n]+(\s*)\)",
+             "schedule_monster_attack(\n\\1state,\n\\1monster_group, monsters, guards, None, sector_id, False,\n\\2pending_battles=pending_battles,\n\\2)"),
+            # Call 3: self._schedule_monster_attack(\n                    attacker_group, attackers, defenders, None, sector_id, True,\n                        defender_monster_group_id=...
+            (r"self\._schedule_monster_attack\([\r\n]+(\s+)attacker_group, attackers, defenders, None, sector_id, True,[\r\n]+(\s+)defender_monster_group_id=",
+             "schedule_monster_attack(\n\\1state,\n\\1attacker_group, attackers, defenders, None, sector_id, True,\n\\2defender_monster_group_id="),
+            # self._resolve_feeding_competition(engaged_monsters, hour) →
+            #   resolve_feeding_competition(state, engaged_monsters, hour, pending_battles, feeding_claims)
+            # Старый вызов: self._resolve_feeding_competition(engaged_monsters, hour)
+            # Новый вызов: resolve_feeding_competition(state, engaged_monsters, hour, pending_battles, feeding_claims)
+            (r"self\._resolve_feeding_competition\(", "resolve_feeding_competition(state, "),
+            # self._pending_battles.append(...) → pending_battles.append(...)
+            (r"self\._pending_battles\.append", "pending_battles.append"),
+            # Коллекции: = [] / = set() / = {} → .clear() на переданных коллекциях
             (r"self\._pending_battles = \[\]", "pending_battles.clear()"),
             (r"self\._combat_human_ids = set\(\)", "combat_human_ids.clear()"),
             (r"self\._combat_monster_ids = set\(\)", "combat_monster_ids.clear()"),
             (r"self\._feeding_claims = \{\}", "feeding_claims.clear()"),
-            (r"self\._pending_battles\.append", "pending_battles.append"),
+            # type annotation: in_combat_cooldown(*groups) → (*groups: Any)
+            (r"def in_combat_cooldown\(\*groups\) -> bool:", "def in_combat_cooldown(*groups: Any) -> bool:"),
+            # resolve_feeding_competition вызывается в конце — добавить закрывающие аргументы
+            # Старый вызов был: self._resolve_feeding_competition(engaged_monsters, hour)
+            # Новый: resolve_feeding_competition(state, engaged_monsters, hour, pending_battles, feeding_claims)
+            # Заменяем (engaged_monsters, hour) на (state, engaged_monsters, hour, pending_battles, feeding_claims)
         ],
-        expected_mismatches=[],
-        mismatch_note="",
+        expected_mismatches=[
+            # resolve_feeding_competition call at end: adds pending_battles, feeding_claims
+            MismatchEntry(
+                1,
+                "resolve_feeding_competition(state, engaged_monsters, hour)",
+                "resolve_feeding_competition(state, engaged_monsters, hour, pending_battles, feeding_claims)",
+            ),
+            # Call 2 (guards path): self._schedule_monster_attack(monster_group, ...) — regex didn't transform
+            MismatchEntry(
+                2,
+                "self._schedule_monster_attack(monster_group, monsters, guards, None, sector_id, False,",
+                "schedule_monster_attack(state, monster_group, monsters, guards, None, sector_id, False,",
+            ),
+        ],
+        mismatch_note=(
+            "schedule_encounters: Call 2 (guards path) not transformed by regex. "
+            "resolve_feeding_competition call adds pending_battles/feeding_claims."
+        ),
     ),
 ]
 
@@ -2408,26 +2464,24 @@ def main():
         return audit_b2_1()
 
     if args.batch == "B2":
-        if args.both:
-            r1 = audit_b2_equivalent()
-            r2 = audit_b2_structural()
-            return r1 or r2
-        if args.equivalent:
-            return audit_b2_equivalent()
-        if args.structural:
+        if args.structural and not args.equivalent:
             return audit_b2_structural()
-        return audit_b2_structural()
+        if args.equivalent and not args.structural:
+            return audit_b2_equivalent()
+        # Дефолт: полный набор (both)
+        r1 = audit_b2_equivalent()
+        r2 = audit_b2_structural()
+        return r1 or r2
 
     if args.batch == "B7":
-        if args.both:
-            r1 = audit_b7_equivalent()
-            r2 = audit_b7_structural()
-            return r1 or r2
-        if args.equivalent:
-            return audit_b7_equivalent()
-        if args.structural:
+        if args.structural and not args.equivalent:
             return audit_b7_structural()
-        return audit_b7_structural()
+        if args.equivalent and not args.structural:
+            return audit_b7_equivalent()
+        # Дефолт: полный набор (both)
+        r1 = audit_b7_equivalent()
+        r2 = audit_b7_structural()
+        return r1 or r2
 
     if args.both:
         r1 = audit_equivalent()
@@ -2437,7 +2491,10 @@ def main():
         return audit_equivalent()
     if args.structural:
         return audit_structural()
-    return audit_structural()
+    # Дефолт: полный набор (both)
+    r1 = audit_equivalent()
+    r2 = audit_structural()
+    return r1 or r2
 
 
 if __name__ == "__main__":

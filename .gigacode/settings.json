@@ -39,7 +39,9 @@
       "Bash(chcp *)",
       "Bash(sha256sum *)",
       "Bash(git rm *)",
-      "Bash(git restore *)"
+      "Bash(git restore *)",
+      "Bash(python3 *)",
+      "Bash(select-string *)"
     ]
   },
   "$version": 3
