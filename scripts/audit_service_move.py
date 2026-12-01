@@ -716,14 +716,8 @@ BATCH_B7 = [
             (r"\bselect_weakest_target\(", "select_weakest_target("),
             (r"self\._pending_battles\.append", "pending_battles.append"),
         ],
-        expected_mismatches=[
-            MismatchEntry(1, "self._pending_battles.append", "if pending_battles is not None:"),
-        ],
-        mismatch_note=(
-            "schedule_monster_attack: self._pending_battles.append → "
-            "if pending_battles is not None: pending_battles.append "
-            "(опциональная коллекция, передаётся caller-ом)"
-        ),
+        expected_mismatches=[],
+        mismatch_note="",
     ),
     MethodPair(
         "_monsters_attack", "monsters_attack", "combat/power.py",
@@ -741,12 +735,50 @@ BATCH_B7 = [
         expected_mismatches=[],
         mismatch_note="",
     ),
+    MethodPair(
+        "_resolve_feeding_competition", "resolve_feeding_competition",
+        "monsters/feeding.py",
+        rules=[
+            (r"\bself\.state\.monster_groups\b", "state.monster_groups"),
+            (r"\bself\.state\.corpses\b", "state.corpses"),
+            (r"\bmonster_group_members\(self\.state,", "monster_group_members(state,"),
+            (r"\bmonster_group_power\(item\[1\]\)", "monster_group_power(item[1])"),
+            (r"\bmonster_group_power\(strongest\[1\]\)", "monster_group_power(strongest[1])"),
+            (r"\bmonster_group_power\(challenger\[1\]\)", "monster_group_power(challenger[1])"),
+            (r"\bself\._schedule_monster_attack\(", "schedule_monster_attack("),
+            (r"self\._feeding_claims\[\]", "feeding_claims["),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_schedule_encounters", "schedule_encounters", "combat/encounters.py",
+        rules=[
+            (r"\bself\.state\.sectors\b", "state.sectors"),
+            (r"\bself\.state\.human_groups\b", "state.human_groups"),
+            (r"\bself\.state\.monster_groups\b", "state.monster_groups"),
+            (r"\bself\.state\.stationary_humans\b", "state.stationary_humans"),
+            (r"\bself\.state\.rng\.", "state.rng."),
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.faction_relations\b", "state.faction_relations"),
+            (r"\bmonster_group_members\(self\.state,", "monster_group_members(state,"),
+            (r"\bbase_guards\(self\.state,", "base_guards(state,"),
+            (r"\bself\._monsters_attack\(", "monsters_attack("),
+            (r"\bself\._schedule_monster_attack\(", "schedule_monster_attack("),
+            (r"\bself\._resolve_feeding_competition\(", "resolve_feeding_competition("),
+            (r"self\._pending_battles = \[\]", "pending_battles.clear()"),
+            (r"self\._combat_human_ids = set\(\)", "combat_human_ids.clear()"),
+            (r"self\._combat_monster_ids = set\(\)", "combat_monster_ids.clear()"),
+            (r"self\._feeding_claims = \{\}", "feeding_claims.clear()"),
+            (r"self\._pending_battles\.append", "pending_battles.append"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
 ]
 
-# _schedule_encounters: слишком большое тело (~140 строк с вложенным def),
-# аудит попарно пропускать не будем — структурные проверки ниже.
-# Вызывается из phase06_detections.py → schedule_encounters(state, ...)
-# Зависит от: monster_group_members (B1), base_guards (B3),
+# _schedule_encounters и _resolve_feeding_competition добавлены ниже.
+# Зависимости schedule_encounters: monster_group_members (B1), base_guards (B3),
 #             monsters_attack (B7), schedule_monster_attack (B7),
 #             resolve_feeding_competition (B7)
 
@@ -2125,14 +2157,9 @@ def audit_b6():
 
 
 def audit_b7_equivalent():
-    """Аудит эквивалентности тел для B7 пар (monsters_attack).
-
-    schedule_monster_attack имеет условную обёртку `if pending_battles is not None`
-    вокруг append — это структурное отличие, не влияющее на поведение при передаче
-    коллекции caller-ом. Пропускаем его из эквивалентного аудита.
-    """
+    """Аудит эквивалентности тел для всех 4 методов B7."""
     print("=" * 70)
-    print("AUDIT B7 EQUIVALENT: monsters_attack (schedule_monster_attack skipped: conditional wrapper)")
+    print("AUDIT B7 EQUIVALENT: 4 methods")
     print("Pre-batch commit: " + B7_PRE_COMMIT)
     print("=" * 70)
     failures = 0
@@ -2140,12 +2167,6 @@ def audit_b7_equivalent():
     all_ok = True
 
     for pair in BATCH_B7:
-        # Пропускаем schedule_monster_attack — условная обёртка pending_battles
-        if pair.old_name == "_schedule_monster_attack":
-            print("  SKIP (conditional pending_battles wrapper): " + pair.old_name)
-            checked_pairs += 1
-            continue
-
         checked_pairs += 1
         old_code = git_show("src/zonesim/simulation/engine.py", B7_PRE_COMMIT)
         old_body = extract_body(old_code, pair.old_name)
@@ -2208,12 +2229,9 @@ def audit_b7_structural():
         else:
             print("  OK: " + pair.new_name + " in " + pair.target_module)
 
-    # 3. Нет дубликатов (кроме KNOWN_DUP_EXCEPTIONS)
+    # 3. Нет дубликатов
     print("CHECK 3: no duplicate function names")
     for pair in BATCH_B7:
-        if pair.new_name in KNOWN_DUP_EXCEPTIONS:
-            print("  SKIP (known dup): " + pair.new_name)
-            continue
         if "def " + pair.new_name in engine_src:
             print("  FAIL: duplicate " + pair.new_name + " in engine.py")
             failures += 1

@@ -24,9 +24,9 @@ def schedule_monster_attack(
     defender_group_id: int | None,
     sector_id: int,
     defender_is_monster: bool,
+    pending_battles: list[dict],
     defender_monster_group_id: int | None = None,
     feed_corpse_id: int | None = None,
-    pending_battles: list[dict] | None = None,
 ) -> None:
     """Добавляет монструю атаку в очередь запланированных боёв.
 
@@ -44,20 +44,19 @@ def schedule_monster_attack(
         defender_att = max(target.attentiveness for target in defenders)
         chance = max(10, min(90, 55 + 0.5 * (attacker_att - defender_att)))
         ambush = state.rng.random() * 100 < chance
-    if pending_battles is not None:
-        pending_battles.append({
-            "sector_id": sector_id,
-            "attackers": attackers,
-            "defenders": defenders,
-            "attacker_is_monster": True,
-            "defender_is_monster": defender_is_monster,
-            "attacker_group_id": None,
-            "defender_group_id": defender_group_id,
-            "attacker_monster_group_id": attacker_group.id,
-            "defender_monster_group_id": defender_monster_group_id,
-            "attacker_ambush": ambush,
-            "feed_corpse_id": feed_corpse_id,
-        })
+    pending_battles.append({
+        "sector_id": sector_id,
+        "attackers": attackers,
+        "defenders": defenders,
+        "attacker_is_monster": True,
+        "defender_is_monster": defender_is_monster,
+        "attacker_group_id": None,
+        "defender_group_id": defender_group_id,
+        "attacker_monster_group_id": attacker_group.id,
+        "defender_monster_group_id": defender_monster_group_id,
+        "attacker_ambush": ambush,
+        "feed_corpse_id": feed_corpse_id,
+    })
 
 
 def schedule_encounters(
