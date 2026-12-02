@@ -7,7 +7,7 @@ from enum import Enum
 from typing import Any
 
 from zonesim.world.entity import EntityStatus
-from zonesim.world.item import place_item_on_corpse
+from zonesim.world.item import ItemType, place_item_on_corpse
 
 
 class LootType(str, Enum):
@@ -283,6 +283,32 @@ class EquipmentManager:
             item["condition"] = 0
             item["value"] = item.get("value", 0) * 0.1  # остаточная стоимость 10%
         return items
+
+
+def damage_carried_valuables(state, npc: "HumanNPC", combat: "CombatSystem", result) -> None:
+    """Наносит урон переносимым ценностям NPC после боя (§11.8).
+
+    Экстракция из SimulationEngine._damage_carried_valuables.
+    Порядок операторов и обращений к state.rng — идентичен.
+    """
+    damage = max(
+        (entry["damage"] for entry in result.battle_log
+         if entry.get("defender_id") == npc.id and entry.get("type") is None),
+        default=0,
+    )
+    valuable_types = {
+        ItemType.ARTIFACT, ItemType.MONSTER_PART,
+        ItemType.ANOMALY_PART, ItemType.LIVE_MONSTER,
+    }
+    for item_id in npc.inventory:
+        item = state.items[item_id]
+        if item.type not in valuable_types:
+            continue
+        damaged, new_condition = EquipmentManager.check_value_damage(
+            item.condition, damage, state.rng.random()
+        )
+        if damaged:
+            item.condition = new_condition
 
 
 def create_corpse(state, entity, hour: int) -> "Corpse":

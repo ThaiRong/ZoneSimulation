@@ -11,6 +11,7 @@ from zonesim.world.item import ItemType
 from zonesim.combat.power import squad_power
 from zonesim.world.groups import sync_monster_groups
 from zonesim.economy.guards import process_guard_rotation, GUARDS_PER_BASE
+from zonesim.combat.execution import execute_battles
 
 
 def _guards(engine):
@@ -193,6 +194,7 @@ class TestGuardReplenishment:
                 return Result()
 
         monkeypatch.setattr(engine_module, "CombatSystem", StubCombat)
+        monkeypatch.setattr("zonesim.combat.execution.CombatSystem", StubCombat)
         engine = SimulationEngine(seed=42)
         base_sector = next(s for s in engine.state.sectors.values() if s.is_faction_start)
         guard = next(
@@ -206,7 +208,8 @@ class TestGuardReplenishment:
             monster_group, [monster], [guard], None, base_sector.id, False,
             pending_battles=engine._pending_battles,
         )
-        engine._execute_battles(engine.state.time.hour)
+        execute_battles(engine.state, engine.state.time.hour, engine._pending_battles,
+                        engine._combat_human_ids, engine._combat_monster_ids)
         assert captured["defender_has_shelter"] is True
         assert captured["defender_bonus"] == pytest.approx(0.7)
 
@@ -235,6 +238,7 @@ class TestGuardReplenishment:
                 return Result()
 
         monkeypatch.setattr(engine_module, "CombatSystem", StubCombat)
+        monkeypatch.setattr("zonesim.combat.execution.CombatSystem", StubCombat)
         engine = SimulationEngine(seed=42)
         open_sector = next(
             s for s in engine.state.sectors.values()
@@ -249,7 +253,8 @@ class TestGuardReplenishment:
             monster_group, [monster], [npc], None, open_sector.id, False,
             pending_battles=engine._pending_battles,
         )
-        engine._execute_battles(engine.state.time.hour)
+        execute_battles(engine.state, engine.state.time.hour, engine._pending_battles,
+                        engine._combat_human_ids, engine._combat_monster_ids)
         assert captured["defender_has_shelter"] is False
 
 

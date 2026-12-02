@@ -17,6 +17,7 @@ from zonesim.world.group import HumanGroup, MonsterGroup
 from zonesim.world.item import ItemType
 from zonesim.world.item import create_item
 from zonesim.world.sector import get_shortest_path
+from zonesim.combat.execution import execute_battles
 
 SPECIES_PARAMS_KEY = {
     "territorial_predator": MonsterSpecies.TERRITORIAL_PREDATOR,
@@ -375,7 +376,8 @@ class TestBattleMemory:
             engine.state, group, [monster], [npc], None, sector_id, False,
             pending_battles=engine._pending_battles,
         )
-        engine._execute_battles(engine.state.time.hour)
+        execute_battles(engine.state, engine.state.time.hour, engine._pending_battles,
+                        engine._combat_human_ids, engine._combat_monster_ids)
 
         assert monster.target_id == npc.id
         assert monster.target_memory_hour == engine.state.time.hour

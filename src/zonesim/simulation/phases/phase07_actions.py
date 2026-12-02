@@ -26,6 +26,7 @@ from zonesim.simulation.context import SimulationContext
 from zonesim.world.entity import EntityStatus
 from zonesim.world.groups import active_members
 from zonesim.world.shelter import process_create_shelter
+from zonesim.combat.execution import execute_battles
 
 
 def run_phase7_actions(ctx: SimulationContext) -> None:
@@ -35,7 +36,8 @@ def run_phase7_actions(ctx: SimulationContext) -> None:
     hour = ctx.hour
     is_night = ctx.is_night
 
-    engine._execute_battles(hour)
+    execute_battles(state, hour, engine._pending_battles,
+                    engine._combat_human_ids, engine._combat_monster_ids)
     fed_monster_groups = engine._process_monster_feeding(hour)
     acted_groups = set()
     for group in state.human_groups.values():
