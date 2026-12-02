@@ -44,7 +44,12 @@
       "Bash(select-string *)",
       "Bash(do *)",
       "Bash(done)",
-      "Bash(git *)"
+      "Bash(git *)",
+      "Bash(head-50)",
+      "Bash(py *)",
+      "Bash($env:pythonioencoding=\"utf-8\")",
+      "Bash(tee-object *)",
+      "Bash(echo *)"
     ]
   },
   "$version": 3
