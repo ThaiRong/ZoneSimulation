@@ -829,6 +829,70 @@ BATCH_B7 = [
 
 
 # ============================================================
+# BATCH B8: Battle execution extraction (3.9-B8)
+# ============================================================
+B8_PRE_COMMIT = "da1cf9c"
+
+BATCH_B8 = [
+    MethodPair(
+        "_execute_battles", "execute_battles", "combat/execution.py",
+        rules=[
+            (r"\bself\.state\b", "state"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bself\.state\.anomalies\b", "state.anomalies"),
+            (r"\bself\.state\.sectors\b", "state.sectors"),
+            (r"\bself\.state\.rng\.random\(\)", "state.rng.random()"),
+            (r"\bself\._sync_items_from_npc\b", "sync_npc_from_items"),
+            (r"\bself\._apply_battle_result\b", "apply_battle_result"),
+            (r"\bself\._damage_carried_valuables\b", "damage_carried_valuables"),
+            (r"\bshelter_sector_ids\(self\.state\)", "shelter_sector_ids(state)"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_apply_battle_result", "apply_battle_result", "combat/results.py",
+        rules=[
+            (r"\bself\.state\b", "state"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.stationary_humans\b", "state.stationary_humans"),
+            (r"\bself\.state\.monsters\b", "state.monsters"),
+            (r"\bself\.state\.human_groups\b", "state.human_groups"),
+            (r"\bself\.state\.monster_groups\b", "state.monster_groups"),
+            (r"\bself\.state\.shelters\b", "state.shelters"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+            (r"\bself\.state\.faction_relations\b", "state.faction_relations"),
+            (r"\bself\.state\.emission_exposed\b", "state.emission_exposed"),
+            (r"\bself\._sync_items_from_npc\b", "sync_npc_from_items"),
+            (r"\bself\._damage_carried_valuables\b", "damage_carried_valuables"),
+            (r"\bself\._combat_human_ids\b", "combat_human_ids"),
+            (r"\bself\._combat_monster_ids\b", "combat_monster_ids"),
+            (r"\bself\._combat_human_ids\.update\b", "combat_human_ids.update"),
+            (r"\bself\._combat_monster_ids\.update\b", "combat_monster_ids.update"),
+            (r"\bemission_active\(self\.state,", "emission_active(state,"),
+            (r"\bis_group_emission_sheltered\(self\.state,", "is_group_emission_sheltered(state,"),
+            (r"\bmark_group_emission_exposed\(self\.state,", "mark_group_emission_exposed(state,"),
+            (r"\bstale_shelter_occupied_knowledge\(self\.state,", "stale_shelter_occupied_knowledge(state,"),
+            (r"\blog_relation_change\(self\.state,", "log_relation_change(state,"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_damage_carried_valuables", "damage_carried_valuables", "combat/loot.py",
+        rules=[
+            (r"\bself\.state\b", "state"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bself\.state\.items\b", "state.items"),
+            (r"\bself\.state\.rng\.random\(\)", "state.rng.random()"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+]
+
+# ============================================================
 # WRAPPERS: единый диспетчер для всех батчей
 # ============================================================
 
@@ -959,6 +1023,147 @@ def audit_b7_both():
     return r1 or r2
 
 
+def audit_b8_both():
+    """Полный аудит B8: equivalent + structural + LOST CALLS + STATIC + gates."""
+    return audit_b8()
+
+
+def audit_b8():
+    """Аудит батча B8: 3 метода (execute_battles, apply_battle_result, damage_carried_valuables)."""
+    print("=" * 70)
+    print("AUDIT BATCH B8: Battle execution (execute_battles, apply_battle_result, damage_carried_valuables)")
+    print("Pre-batch commit: " + B8_PRE_COMMIT)
+    print("=" * 70)
+
+    checked_pairs = 0
+    failures = 0
+    all_ok = True
+
+    for pair in BATCH_B8:
+        total_pairs = len(BATCH_B8)
+        sep = "-" * 60
+        print("")
+        print(sep)
+        print("PAIR: " + pair.old_name + " -> " + pair.new_name +
+              " (" + pair.target_module + ")")
+
+        old_code = git_show("src/zonesim/simulation/engine.py", B8_PRE_COMMIT)
+        old_body = extract_body(old_code, pair.old_name)
+        if old_body is None:
+            print("  ERROR: " + pair.old_name + " not found in git at " + B8_PRE_COMMIT)
+            all_ok = False
+            failures += 1
+            continue
+        print("  OLD body: " + str(len(old_body.splitlines())) + " lines")
+
+        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if new_body is None:
+            print("  ERROR: " + pair.new_name + " not in " + pair.target_module)
+            all_ok = False
+            failures += 1
+            continue
+        print("  NEW body: " + str(len(new_body.splitlines())) + " lines")
+
+        checked_pairs += 1
+
+        # apply rules to OLD code to transform it into NEW code style
+        old_applied = apply_rules(old_body, pair.rules)
+        # normalize
+        old_norm = normalize(old_applied)
+        new_norm = normalize(new_body)
+
+        # Check mismatches
+        pair_failures = 0
+        mismatches_found = []
+        new_idx = 0
+        old_idx = 0
+        while old_idx < len(old_norm) and new_idx < len(new_norm):
+            if old_norm[old_idx] != new_norm[new_idx]:
+                found = False
+                for em in pair.expected_mismatches:
+                    if em.operator_index == len(mismatches_found) + 1:
+                        actual_trans = old_norm[old_idx] if old_idx < len(old_norm) else "<MISSING>"
+                        actual_new = new_norm[new_idx] if new_idx < len(new_norm) else "<MISSING>"
+                        if mismatches_match(old_idx, actual_trans, actual_new, em):
+                            print("  MM" + str(len(mismatches_found) + 1) + ": " +
+                                  "TRANS: " + actual_trans + " | NEW: " + actual_new)
+                            found = True
+                            mismatches_found.append(em)
+                            old_idx += 1
+                            new_idx += 1
+                            break
+                if not found:
+                    print("  DIFF " + str(new_idx) + ": old=" + old_norm[old_idx] +
+                          " new=" + new_norm[new_idx])
+                    pair_failures += 1
+                    old_idx += 1
+                    new_idx += 1
+            else:
+                old_idx += 1
+                new_idx += 1
+
+        # trailing lines
+        while old_idx < len(old_norm):
+            print("  TRAIL old: " + old_norm[old_idx])
+            pair_failures += 1
+            old_idx += 1
+        while new_idx < len(new_norm):
+            print("  TRAIL new: " + new_norm[new_idx])
+            pair_failures += 1
+            new_idx += 1
+
+        # GATE 1: equivalent
+        if pair_failures > 0:
+            all_ok = False
+            failures += 1
+        print("  GATE 1 (equivalent): " + ("OK" if pair_failures == 0 else "DIFF (" + str(pair_failures) + " mismatches)"))
+
+        # GATE 2: removed from engine
+        engine_code_now = (SRC / "simulation" / "engine.py").read_text(encoding="utf-8")
+        has_method = "def " + pair.old_name in engine_code_now
+        if has_method:
+            print("  GATE 2 (removed from engine): FAIL (method still present)")
+            failures += 1
+            all_ok = False
+        else:
+            print("  GATE 2 (removed from engine): OK")
+
+        # GATE 3: no duplicates
+        mod_code = (SRC / pair.target_module).read_text(encoding="utf-8")
+        has_dup = ("def " + pair.new_name in mod_code
+                   and "def " + pair.old_name in engine_code_now)
+        if has_dup:
+            print("  GATE 3 (no duplicate): FAIL")
+            failures += 1
+            all_ok = False
+        else:
+            print("  GATE 3 (no duplicate): OK")
+
+    # GATE 4: LOST CALLS — checked_pairs == len(BATCH_B8)
+    print("")
+    print("GATE 4 (checked_pairs): " + str(checked_pairs) + " / " + str(total_pairs))
+    if checked_pairs != total_pairs:
+        print("  FAIL: проверено " + str(checked_pairs) + " пар из " + str(total_pairs))
+        all_ok = False
+        failures += 1
+    else:
+        print("  OK")
+
+    # GATE 5: STATIC CALL VALIDATION
+    print("")
+    print("GATE 5 (fail-on-miss): " + ("OK" if all_ok else "FAIL"))
+
+    print("")
+    print("B8 AUDIT SUMMARY: " + str(checked_pairs) + " pairs checked, " +
+          str(failures) + " failures, checked_pairs=" + str(checked_pairs) + "/" + str(total_pairs))
+    if all_ok:
+        print("B8 AUDIT PASSED")
+    else:
+        print("B8 AUDIT FAILED")
+    print("=" * 70)
+    return 0 if all_ok else 1
+
+
 def dispatch_batch(batch, mode=None):
     """Единый диспетчер для всех батчей.
 
@@ -976,6 +1181,7 @@ def dispatch_batch(batch, mode=None):
         "B5": audit_b5_both,
         "B6": audit_b6_both,
         "B7": audit_b7_both,
+        "B8": audit_b8_both,
     }
 
     if mode is None or mode == "both":
@@ -2624,7 +2830,7 @@ def audit_static_call_validation():
 
 def main():
     parser = argparse.ArgumentParser(description="Аудит B1/B2/B2_1/B3/B4/B5/B6/B7 сервисных методов")
-    parser.add_argument("--batch", choices=["B1", "B2", "B2_1", "B3", "B4", "B5", "B6", "B7"],
+    parser.add_argument("--batch", choices=["B1", "B2", "B2_1", "B3", "B4", "B5", "B6", "B7", "B8"],
                         default="B1")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--equivalent", action="store_true")

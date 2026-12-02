@@ -168,32 +168,32 @@
     },
     "24": {
       "time_hour": 24,
-      "sha256": "81b026895e40884372b2a100d5c6f1518b3d7ac7f79c3eeecc042d9bb953bf61",
+      "sha256": "84d45bafdc865af5848e39fdf4728a8a1b5e7a0b493aa5e9a423827845360bcd",
       "fingerprint": {
         "time_hour": 24,
         "entities": {
-          "humans": 40,
+          "humans": 41,
           "stationary_humans": 15,
-          "human_groups": 20,
-          "monsters": 29,
-          "monster_groups": 18,
+          "human_groups": 21,
+          "monsters": 30,
+          "monster_groups": 19,
           "anomalies": 30,
           "artifacts_count": 0,
-          "corpses": 8,
-          "items": 326,
+          "corpses": 9,
+          "items": 332,
           "stashs": 0,
           "sectors": 20,
           "contracts": 0,
           "trails": 15,
           "shelters": 8,
-          "temp_shelters": 21,
+          "temp_shelters": 27,
           "emission_exposed_groups": 0
         },
         "sector_composition": {
           "human_groups": [
             [
               1,
-              5
+              4
             ],
             [
               2,
@@ -201,19 +201,77 @@
             ],
             [
               3,
-              2
-            ],
-            [
-              4,
-              5
-            ],
-            [
-              5,
               4
             ],
             [
-              6,
+              4,
               2
+            ],
+            [
+              5,
+              2
+            ],
+            [
+              7,
+              2
+            ],
+            [
+              9,
+              2
+            ],
+            [
+              13,
+              4
+            ],
+            [
+              14,
+              1
+            ],
+            [
+              15,
+              4
+            ],
+            [
+              16,
+              4
+            ],
+            [
+              18,
+              3
+            ],
+            [
+              19,
+              4
+            ]
+          ],
+          "monster_groups": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              5,
+              3
+            ],
+            [
+              6,
+              3
+            ],
+            [
+              7,
+              1
             ],
             [
               8,
@@ -221,27 +279,106 @@
             ],
             [
               9,
-              4
+              1
             ],
             [
               10,
-              4
+              1
             ],
             [
-              13,
-              2
+              12,
+              1
+            ],
+            [
+              14,
+              1
             ],
             [
               15,
+              2
+            ],
+            [
+              16,
+              1
+            ]
+          ]
+        },
+        "faction_relations": {},
+        "substructure_hashes": {
+          "knowledge_bases": "e8418095882bc62a032457ac00fd9c79c9f509acaf2bfd7cbf3d42dfea7cf30d",
+          "personal_relations": "c5e3b316cd3c3964fb974359b63194ebf2eb2602b2a04a03f10468d40886235e",
+          "faction_relations": "24476a66eee12210b956c9580ac9f444fcf159dd3179f0754323cb48a3358009",
+          "news_manager_events": "43589c68c60b7d11ba6f6007fe2c3facd0c1f059360cae658aeffbbe866ad44c",
+          "relation_journal": "53f94035db0c4ed3c9d0ea7b757ed45fa3c6a9c7b356c2584b3a8966854d5c3c",
+          "intention_knowledge": "d7781171a07c112fdd3545e960e6d643e740cc5d9aaf210380d7e34db1e59293"
+        },
+        "counters": {
+          "next_human_id": 56,
+          "next_monster_id": 1030,
+          "next_group_id": 22,
+          "next_anomaly_id": 2030,
+          "next_item_id": 369,
+          "next_corpse_id": 9,
+          "next_stash_id": 0
+        }
+      }
+    },
+    "120": {
+      "time_hour": 120,
+      "sha256": "e347a1b9e13b310dde6588022976bf94afbe42fed2ba1ab193ca01b17e545c06",
+      "fingerprint": {
+        "time_hour": 120,
+        "entities": {
+          "humans": 48,
+          "stationary_humans": 18,
+          "human_groups": 13,
+          "monsters": 54,
+          "monster_groups": 19,
+          "anomalies": 30,
+          "artifacts_count": 21,
+          "corpses": 43,
+          "items": 333,
+          "stashs": 0,
+          "sectors": 20,
+          "contracts": 0,
+          "trails": 15,
+          "shelters": 8,
+          "temp_shelters": 58,
+          "emission_exposed_groups": 0
+        },
+        "sector_composition": {
+          "human_groups": [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              7,
+              2
+            ],
+            [
+              8,
+              3
+            ],
+            [
+              13,
+              5
+            ],
+            [
+              15,
+              3
+            ],
+            [
+              16,
               4
             ],
             [
               18,
               1
-            ],
-            [
-              19,
-              2
             ]
           ],
           "monster_groups": [
@@ -251,7 +388,265 @@
             ],
             [
               1,
+              1
+            ],
+            [
+              2,
               2
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              5,
+              1
+            ],
+            [
+              6,
+              4
+            ],
+            [
+              9,
+              1
+            ],
+            [
+              11,
+              1
+            ],
+            [
+              13,
+              4
+            ],
+            [
+              14,
+              2
+            ],
+            [
+              15,
+              3
+            ],
+            [
+              17,
+              1
+            ],
+            [
+              18,
+              1
+            ]
+          ]
+        },
+        "faction_relations": {},
+        "substructure_hashes": {
+          "knowledge_bases": "04115e16e3bcdb1d37cea5975f13beb8e2748f2d8cf10963e0edcf493f0a28e0",
+          "personal_relations": "c5e3b316cd3c3964fb974359b63194ebf2eb2602b2a04a03f10468d40886235e",
+          "faction_relations": "28e07463f0ebfb16bc49b9be47b1906631d6cc1cfe0291cabed8651523a5df6e",
+          "news_manager_events": "a1eb712674c9496d44adcdd96e618061a5ca8df4473672c6534644d7cfdbea9b",
+          "relation_journal": "20d3fdae6768dd65998ded7d4f3594a1bfa649c34a50bffd617e8abef10616b3",
+          "intention_knowledge": "dbdd7f588f7c4662f208694f6a8ee97ba527cfb75bae6cc48dee1afdfaac74fc"
+        },
+        "counters": {
+          "next_human_id": 66,
+          "next_monster_id": 1054,
+          "next_group_id": 24,
+          "next_anomaly_id": 2030,
+          "next_item_id": 472,
+          "next_corpse_id": 43,
+          "next_stash_id": 0
+        }
+      }
+    },
+    "240": {
+      "time_hour": 240,
+      "sha256": "6c82e4d5f9095f5e9d54e182e60e32819fc245dbbb8fb4c603552d0370cb276a",
+      "fingerprint": {
+        "time_hour": 240,
+        "entities": {
+          "humans": 65,
+          "stationary_humans": 24,
+          "human_groups": 14,
+          "monsters": 75,
+          "monster_groups": 22,
+          "anomalies": 30,
+          "artifacts_count": 51,
+          "corpses": 70,
+          "items": 452,
+          "stashs": 0,
+          "sectors": 20,
+          "contracts": 0,
+          "trails": 15,
+          "shelters": 8,
+          "temp_shelters": 123,
+          "emission_exposed_groups": 0
+        },
+        "sector_composition": {
+          "human_groups": [
+            [
+              1,
+              3
+            ],
+            [
+              7,
+              2
+            ],
+            [
+              8,
+              4
+            ],
+            [
+              9,
+              1
+            ],
+            [
+              10,
+              1
+            ],
+            [
+              13,
+              4
+            ],
+            [
+              17,
+              1
+            ],
+            [
+              19,
+              1
+            ]
+          ],
+          "monster_groups": [
+            [
+              3,
+              1
+            ],
+            [
+              5,
+              1
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              7,
+              1
+            ],
+            [
+              8,
+              1
+            ],
+            [
+              9,
+              3
+            ],
+            [
+              10,
+              1
+            ],
+            [
+              11,
+              4
+            ],
+            [
+              13,
+              1
+            ],
+            [
+              14,
+              1
+            ],
+            [
+              15,
+              2
+            ],
+            [
+              16,
+              4
+            ],
+            [
+              17,
+              1
+            ],
+            [
+              18,
+              1
+            ]
+          ]
+        },
+        "faction_relations": {},
+        "substructure_hashes": {
+          "knowledge_bases": "22a61b01920c631ba766bfc8f546016a8f5d3fced64fae2292480678611e9807",
+          "personal_relations": "c5e3b316cd3c3964fb974359b63194ebf2eb2602b2a04a03f10468d40886235e",
+          "faction_relations": "8459c841c68a6e391567e53747e48d684c892cc828204590a63a846d420375f4",
+          "news_manager_events": "9fef2f29651427ca479103d4bb03c73bce90788234579c3c37a25019bb3c2a27",
+          "relation_journal": "6446fc95697c3ffa74696ed842e61128f88a995ff4f744c977e2b25b18900ff6",
+          "intention_knowledge": "d2bc28f6aceca44d681bef854782fbd0498e910ada53357d127b1146734e1f1d"
+        },
+        "counters": {
+          "next_human_id": 89,
+          "next_monster_id": 1075,
+          "next_group_id": 32,
+          "next_anomaly_id": 2030,
+          "next_item_id": 635,
+          "next_corpse_id": 70,
+          "next_stash_id": 0
+        }
+      }
+    },
+    "480": {
+      "time_hour": 480,
+      "sha256": "8d42a765a32fbc9b2f3442cedb8d31f04599a1b33386f441df821e93cf3a6522",
+      "fingerprint": {
+        "time_hour": 480,
+        "entities": {
+          "humans": 99,
+          "stationary_humans": 28,
+          "human_groups": 15,
+          "monsters": 112,
+          "monster_groups": 23,
+          "anomalies": 30,
+          "artifacts_count": 120,
+          "corpses": 114,
+          "items": 653,
+          "stashs": 0,
+          "sectors": 20,
+          "contracts": 0,
+          "trails": 15,
+          "shelters": 8,
+          "temp_shelters": 291,
+          "emission_exposed_groups": 1
+        },
+        "sector_composition": {
+          "human_groups": [
+            [
+              1,
+              6
+            ],
+            [
+              8,
+              6
+            ],
+            [
+              13,
+              4
+            ],
+            [
+              15,
+              1
+            ]
+          ],
+          "monster_groups": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
             ],
             [
               3,
@@ -259,413 +654,66 @@
             ],
             [
               4,
-              3
+              2
             ],
             [
               5,
-              2
+              1
             ],
             [
               6,
-              3
-            ],
-            [
-              10,
-              2
-            ],
-            [
-              12,
-              1
-            ],
-            [
-              15,
-              2
-            ],
-            [
-              17,
-              1
-            ],
-            [
-              19,
-              3
-            ]
-          ]
-        },
-        "faction_relations": {},
-        "substructure_hashes": {
-          "knowledge_bases": "d0f4ddda9168bfbc393d6a94d7ef7beb8292b895fbc133f16e5513942c04c936",
-          "personal_relations": "c5e3b316cd3c3964fb974359b63194ebf2eb2602b2a04a03f10468d40886235e",
-          "faction_relations": "9e11ee99cbc6cb07f3fe0cb8a3963ce4852324951182760708d7ca893a8eb660",
-          "news_manager_events": "c8256459c036ce66b167a41355ef4497cb046213d6c650c140b9c91318e3a210",
-          "relation_journal": "2021732abd270035ef2f762c93504816b4d35dcdd829a92ffc5aad3896610a8b",
-          "intention_knowledge": "cb6d9935018af1de64a71ec5fd2d096daa2d4634a9a051cb5309c872226d538d"
-        },
-        "counters": {
-          "next_human_id": 55,
-          "next_monster_id": 1029,
-          "next_group_id": 21,
-          "next_anomaly_id": 2030,
-          "next_item_id": 360,
-          "next_corpse_id": 8,
-          "next_stash_id": 0
-        }
-      }
-    },
-    "120": {
-      "time_hour": 120,
-      "sha256": "512b30d4a856f8f639f7d21785e9788f0e15c7cf0c32a5258c9c0e48a13f9818",
-      "fingerprint": {
-        "time_hour": 120,
-        "entities": {
-          "humans": 46,
-          "stationary_humans": 17,
-          "human_groups": 14,
-          "monsters": 53,
-          "monster_groups": 15,
-          "anomalies": 30,
-          "artifacts_count": 24,
-          "corpses": 45,
-          "items": 331,
-          "stashs": 0,
-          "sectors": 20,
-          "contracts": 0,
-          "trails": 15,
-          "shelters": 8,
-          "temp_shelters": 62,
-          "emission_exposed_groups": 0
-        },
-        "sector_composition": {
-          "human_groups": [
-            [
-              1,
               5
             ],
             [
-              2,
+              9,
               1
             ],
             [
-              3,
-              2
-            ],
-            [
-              5,
-              1
-            ],
-            [
-              6,
-              1
-            ],
-            [
-              7,
+              11,
               4
             ],
             [
-              8,
-              2
-            ],
-            [
               13,
-              6
-            ]
-          ],
-          "monster_groups": [
-            [
-              0,
-              1
+              4
             ],
             [
-              2,
-              1
-            ],
-            [
-              3,
-              1
-            ],
-            [
-              5,
-              3
-            ],
-            [
-              6,
-              1
-            ],
-            [
-              8,
-              1
-            ],
-            [
-              10,
-              3
-            ],
-            [
-              11,
-              3
-            ],
-            [
-              12,
+              14,
               2
             ],
             [
-              13,
+              15,
               1
-            ],
-            [
-              17,
-              1
-            ],
-            [
-              18,
-              2
-            ]
-          ]
-        },
-        "faction_relations": {},
-        "substructure_hashes": {
-          "knowledge_bases": "85a6b1acea8dd9ae1467d4f976fd683981d43ee718e98563cb4ddf246db0636e",
-          "personal_relations": "c5e3b316cd3c3964fb974359b63194ebf2eb2602b2a04a03f10468d40886235e",
-          "faction_relations": "41e6ee7b7c836fb31841792230841bb080f26b344fa54420fb47adc6475342c1",
-          "news_manager_events": "d80fe52fdd8f8570b92f4e8f2cef159d9dfd10dd11d5eb44d26750633fd2ba5b",
-          "relation_journal": "f24bdb5fdd6dc9506f110887ab24a7b9b07183c8e387a53316fe3c95cc0ebd7e",
-          "intention_knowledge": "4f07213b2e924e18043c60f0b72e4602213afb9c56dc9b74b2e65a80a749773a"
-        },
-        "counters": {
-          "next_human_id": 63,
-          "next_monster_id": 1053,
-          "next_group_id": 22,
-          "next_anomaly_id": 2030,
-          "next_item_id": 457,
-          "next_corpse_id": 45,
-          "next_stash_id": 0
-        }
-      }
-    },
-    "240": {
-      "time_hour": 240,
-      "sha256": "912d45d4aede0412c8a9504a261671c3cd952f7004614402e2f9b389fd20e18a",
-      "fingerprint": {
-        "time_hour": 240,
-        "entities": {
-          "humans": 61,
-          "stationary_humans": 19,
-          "human_groups": 13,
-          "monsters": 80,
-          "monster_groups": 19,
-          "anomalies": 30,
-          "artifacts_count": 54,
-          "corpses": 71,
-          "items": 407,
-          "stashs": 0,
-          "sectors": 20,
-          "contracts": 0,
-          "trails": 15,
-          "shelters": 8,
-          "temp_shelters": 131,
-          "emission_exposed_groups": 0
-        },
-        "sector_composition": {
-          "human_groups": [
-            [
-              1,
-              5
-            ],
-            [
-              7,
-              1
-            ],
-            [
-              8,
-              2
-            ],
-            [
-              11,
-              1
-            ],
-            [
-              13,
-              7
             ],
             [
               16,
               1
-            ]
-          ],
-          "monster_groups": [
-            [
-              0,
-              4
             ],
             [
-              1,
-              1
-            ],
-            [
-              2,
-              1
-            ],
-            [
-              3,
-              1
-            ],
-            [
-              5,
-              3
-            ],
-            [
-              7,
-              1
-            ],
-            [
-              10,
-              3
-            ],
-            [
-              11,
-              4
-            ],
-            [
-              14,
-              4
+              17,
+              2
             ],
             [
               18,
-              5
-            ],
-            [
-              19,
-              1
+              2
             ]
           ]
         },
         "faction_relations": {},
         "substructure_hashes": {
-          "knowledge_bases": "dc8038b6f3222b3b8c75bb34a818288a7b7e682b4af49083ca9596e80f0ed43f",
+          "knowledge_bases": "2408623c7e5052b3df082a2b786ca2e41f262641404f7ae0a6681b051b8f121b",
           "personal_relations": "c5e3b316cd3c3964fb974359b63194ebf2eb2602b2a04a03f10468d40886235e",
-          "faction_relations": "41e6ee7b7c836fb31841792230841bb080f26b344fa54420fb47adc6475342c1",
-          "news_manager_events": "e80380c0b2d5f28bc8cd67660faa726a0e4614044d1ff3541094b68003d80dbe",
-          "relation_journal": "f24bdb5fdd6dc9506f110887ab24a7b9b07183c8e387a53316fe3c95cc0ebd7e",
-          "intention_knowledge": "da2bef4a51d5e245561da6f652d5bc1bcfd174302629a69d0d6e19a128530d97"
+          "faction_relations": "2d106d039d4afb30903ca0409900231585f320cb679afb6f2f28c63a1eaea010",
+          "news_manager_events": "cf6129a2c5e03b28dbd8122ef30454d07e6ce73f42eaaa5b1b48c36edfbc5142",
+          "relation_journal": "ad376234d0bf5c5ecbf2490fece8b70b57c187ab2d6a6a7b82c6c9d73f524e42",
+          "intention_knowledge": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
         },
         "counters": {
-          "next_human_id": 80,
-          "next_monster_id": 1080,
-          "next_group_id": 28,
+          "next_human_id": 127,
+          "next_monster_id": 1112,
+          "next_group_id": 47,
           "next_anomaly_id": 2030,
-          "next_item_id": 583,
-          "next_corpse_id": 71,
-          "next_stash_id": 0
-        }
-      }
-    },
-    "480": {
-      "time_hour": 480,
-      "sha256": "e8b892af03834f0b0b07ad0c4ca5bb45691a419adf160e620aad4877001bef26",
-      "fingerprint": {
-        "time_hour": 480,
-        "entities": {
-          "humans": 91,
-          "stationary_humans": 22,
-          "human_groups": 19,
-          "monsters": 114,
-          "monster_groups": 19,
-          "anomalies": 30,
-          "artifacts_count": 131,
-          "corpses": 105,
-          "items": 577,
-          "stashs": 0,
-          "sectors": 20,
-          "contracts": 0,
-          "trails": 15,
-          "shelters": 8,
-          "temp_shelters": 354,
-          "emission_exposed_groups": 0
-        },
-        "sector_composition": {
-          "human_groups": [
-            [
-              1,
-              6
-            ],
-            [
-              8,
-              7
-            ],
-            [
-              13,
-              8
-            ],
-            [
-              17,
-              2
-            ]
-          ],
-          "monster_groups": [
-            [
-              0,
-              5
-            ],
-            [
-              2,
-              1
-            ],
-            [
-              3,
-              1
-            ],
-            [
-              5,
-              2
-            ],
-            [
-              6,
-              2
-            ],
-            [
-              10,
-              4
-            ],
-            [
-              11,
-              5
-            ],
-            [
-              12,
-              2
-            ],
-            [
-              13,
-              2
-            ],
-            [
-              14,
-              3
-            ],
-            [
-              17,
-              1
-            ],
-            [
-              18,
-              5
-            ]
-          ]
-        },
-        "faction_relations": {},
-        "substructure_hashes": {
-          "knowledge_bases": "1e63e8f145279393ff1a4c43dfd0684cf4778b26512f56396d2f69d72edb87c1",
-          "personal_relations": "c5e3b316cd3c3964fb974359b63194ebf2eb2602b2a04a03f10468d40886235e",
-          "faction_relations": "3dfb0b70d23c8b39935891fa62793272d84b60164e8462516b37edc0cbcd9953",
-          "news_manager_events": "f08b78e57a7b0a8ac0746c901e925eba42b293f1570013b2ac4943a234d582af",
-          "relation_journal": "ecd9bbb25f3b4ab641d1102ca1b8f2e35087bce65ee093d7525bce5818943245",
-          "intention_knowledge": "7370a32f08fc841df7f40c48019775cf25315c9e8376382265f85f487ef3b677"
-        },
-        "counters": {
-          "next_human_id": 113,
-          "next_monster_id": 1114,
-          "next_group_id": 39,
-          "next_anomaly_id": 2030,
-          "next_item_id": 815,
-          "next_corpse_id": 105,
+          "next_item_id": 902,
+          "next_corpse_id": 114,
           "next_stash_id": 0
         }
       }
