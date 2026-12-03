@@ -7,10 +7,19 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any
 
 from zonesim.world.item import ItemType, consume_item
+from zonesim.world.entity import EntityStatus
+from zonesim.world.item import give_starting_equipment
+from zonesim.knowledge.fact import KnowledgeBase, KnowledgeType
+from zonesim.ai import AnomalyStatus
+from zonesim.monsters.behavior import species_value
+from zonesim.economy.faction import group_faction
+from zonesim.relations.journal import log_relation_change
+from zonesim.economy.pricing import trade_price
 
 if TYPE_CHECKING:
     from zonesim.simulation.state import SimulationState
     from zonesim.world.entity import HumanNPC
+    from zonesim.world.group import HumanGroup
 
 
 class TraderType(str, Enum):
@@ -204,3 +213,412 @@ def sell_loot(state, leader: HumanNPC, trader: HumanNPC, sell_price_share: float
     if total > 0:
         trader.money = getattr(trader, "money", 0.0) - total
     return total
+
+
+# Константы ситуативного торговца (§16.6)
+CONDITIONAL_TRADER_DURATION = 12          # часов работы
+CONDITIONAL_TRADER_KNOWLEDGE_LEAD = 3     # часа за 2-4 до появления
+
+
+def find_trader_for_item(state, item_ref: str) -> int | None:
+    """Находит ID торговца для данного предмета. (§16)
+
+    Для MVP: использует первого активного торговца.
+    """
+    for npc in state.stationary_humans:
+        if npc.stationary_role == "trader" and npc.status == EntityStatus.ACTIVE:
+            return npc.id
+    return None
+
+
+def schedule_conditional_trader(state: SimulationState, hour: int) -> None:
+    """Запланировать следующий появление ситуативного торговца. (§16.6)"""
+    if state.next_conditional_spawn_hour >= 0:
+        return  # уже запланирован
+
+    # Интервал 48-96 часов
+    state.next_conditional_spawn_hour = hour + state.rng.randint(48, 96)
+
+
+def process_conditional_trader_schedule(state: SimulationState, hour: int,
+                                        schedule_fn, broadcast_fn, spawn_fn) -> None:
+    """Проверяет и создаёт ситуативного торговца. (§16.6)"""
+
+    # Планируем если не запланирован
+    if state.next_conditional_spawn_hour < 0:
+        schedule_fn(state, hour)
+
+    # Рассылаем знания лиге за 2-4 часа до появления
+    if (
+        state.next_conditional_spawn_hour >= 0
+        and state.conditional_trader_knowledge_hour < 0
+        and hour >= state.next_conditional_spawn_hour - CONDITIONAL_TRADER_KNOWLEDGE_LEAD
+    ):
+        state.conditional_trader_knowledge_hour = hour
+        broadcast_fn(state, hour)
+
+    # Создаём торговца
+    if (
+        state.next_conditional_spawn_hour >= 0
+        and state.conditional_trader_id is None
+        and hour >= state.next_conditional_spawn_hour
+    ):
+        spawn_fn(state, hour)
+
+
+def broadcast_conditional_trader_info(state: SimulationState, hour: int) -> None:
+    """Рассылает знания о ситуативном торговце NPC «Серой лиги». (§16.6)"""
+    # Сектор выбирается случайно
+    sector_ids = list(state.sectors.keys())
+    sector = state.rng.choice(sector_ids)
+    state.conditional_trader_sector = sector
+
+    for npc in state.humans:
+        if npc.faction != "Серая лига":
+            continue
+        if npc.status in (EntityStatus.DEAD, EntityStatus.EXILED):
+            continue
+        kb = state.knowledge_bases.setdefault(npc.id, KnowledgeBase())
+        kb.add_manual(
+            npc.id,
+            KnowledgeType.TRADER,
+            subject_id=state.next_conditional_spawn_hour,
+            payload={
+                "type": "conditional_trader",
+                "sector_id": sector,
+                "start_hour": state.next_conditional_spawn_hour,
+                "end_hour": state.next_conditional_spawn_hour + CONDITIONAL_TRADER_DURATION,
+            },
+            hour=hour,
+        )
+
+    state.news_manager.create_event(
+        hour=hour, minute=0, sector_id=0,
+        event_type="conditional_trader_schedule",
+        participants=[],
+        result="scheduled",
+        importance=40,
+        summary=f"«Серая лига» получила расписание ситуативного торговца: сектор {sector}, начало к часу {state.next_conditional_spawn_hour}",
+        details={"sector_id": sector, "start_hour": state.next_conditional_spawn_hour},
+    )
+
+
+def spawn_conditional_trader(state: SimulationState, hour: int, catalog) -> None:
+    """Создаёт ситуативного торговца. (§16.6)"""
+
+    # Создаём NPC-торговца
+    trader = HumanNPC(
+        id=state.next_human_id,
+        sector_id=state.conditional_trader_sector,
+        faction="Серая лига",
+        name="Ситуативный торговец",
+        attack=40, defense=40, attentiveness=60, bravery=50,
+        is_stationary=False,  # мобильный
+        stationary_role=None,
+        money=1000,
+    )
+    state.next_human_id += 1
+    state.humans.append(trader)
+    state.conditional_trader_id = trader.id
+
+    # Устанавливаем время работы: 12 часов
+    state.conditional_trader_start_hour = hour
+    state.conditional_trader_end_hour = hour + CONDITIONAL_TRADER_DURATION
+
+    # Даем стартовое снаряжение
+    give_starting_equipment(state, trader, catalog)
+
+    state.news_manager.create_event(
+        hour=hour, minute=0, sector_id=state.conditional_trader_sector,
+        event_type="conditional_trader_appear",
+        participants=[trader.id],
+        result="appeared",
+        importance=60,
+        summary=f"Ситуативный торговец «Серой лиги» появился в секторе {state.conditional_trader_sector}",
+        details={"trader_id": trader.id, "sector_id": state.conditional_trader_sector},
+    )
+
+
+def expire_conditional_trader_if_expired(state: SimulationState, hour: int,
+                                         schedule_fn) -> None:
+    """Удаляет ситуативного торговца через 12 часов. (§16.6)"""
+
+    if state.conditional_trader_id is None:
+        return
+
+    if hour >= state.conditional_trader_end_hour:
+        # Торговец уходит
+        trader_id = state.conditional_trader_id
+        sector = state.conditional_trader_sector
+
+        # Находим NPC и помечаем как EXILED
+        for npc in state.humans:
+            if npc.id == trader_id:
+                npc.status = EntityStatus.EXILED
+                break
+
+        state.news_manager.create_event(
+            hour=hour, minute=0, sector_id=sector,
+            event_type="conditional_trader_depart",
+            participants=[trader_id],
+            result="departed",
+            importance=30,
+            summary=f"Ситуативный торговец покинул сектор {sector} (истекло 12 часов)",
+            details={"trader_id": trader_id},
+        )
+
+        # Сбрасываем состояние
+        state.conditional_trader_id = None
+        state.conditional_trader_sector = -1
+        state.conditional_trader_start_hour = -1
+        state.conditional_trader_end_hour = -1
+        state.conditional_trader_knowledge_hour = -1
+
+        # Планируем следующее появление
+        schedule_fn(state, hour)
+
+
+# Константы для purchase_plan (§16)
+CAPTURE_KIT_REF = {
+    "territorial_predator": "capture.kit.predator",
+    "scavenger_pack": "capture.kit.scavenger",
+    "large_migrator": "capture.kit.migrator",
+}
+
+# Проактивные комплекты для закупки (§16)
+PROACTIVE_KITS = (
+    (ItemType.DETECTOR, "gear.detector.radar1"),
+    (ItemType.CAPTURE_KIT, "capture.kit.predator"),
+    (ItemType.DESTROY_KIT, "anomaly.kit.subtle"),
+)
+
+
+def purchase_plan(state, catalog, group: HumanGroup, members: list[HumanNPC],
+                  stock: dict[str, int], leader_money: float = 0.0,
+                  capture_target_fn=None, group_leader_fn=None) -> list[tuple[str, int]]:
+    """Приоритетный список покупок группы у торговца. (§16)"""
+    plan: list[tuple[str, int]] = []
+    spent = 0.0
+    has_medkit = any(
+        state.items[item_id].type is ItemType.MEDICINE
+        for npc in members for item_id in npc.inventory
+        if item_id in state.items
+    )
+    if not has_medkit and stock.get("gear.medkit.sanitar2", 0) > 0:
+        ref = "gear.medkit.sanitar2"
+        price = trade_price(state, catalog, ref)
+        if spent + price <= leader_money:
+            spent += price
+            plan.append((ref, 1))
+    anomaly = next(
+        (
+            a for a in state.anomalies.values()
+            if a.sector_id == group.sector_id and a.status == AnomalyStatus.ACTIVE
+        ),
+        None,
+    )
+    if anomaly is not None:
+        kit_ref = f"anomaly.kit.{anomaly.anomaly_type.value}"
+        owned = any(
+            item.properties.get("target_anomaly_type") == anomaly.anomaly_type.value
+            for npc in members for item_id in npc.inventory
+            if (item := state.items.get(item_id)) is not None
+            and item.type is ItemType.DESTROY_KIT and item.condition > 0
+        )
+        if not owned and stock.get(kit_ref, 0) > 0:
+            price = trade_price(state, catalog, kit_ref)
+            if spent + price <= leader_money:
+                spent += price
+                plan.append((kit_ref, 1))
+    target = None
+    if capture_target_fn is not None:
+        target = capture_target_fn(state, group)
+    if target is not None:
+        kit_ref = CAPTURE_KIT_REF.get(species_value(target))
+        owned = any(
+            item.properties.get("target_species") == species_value(target)
+            for npc in members for item_id in npc.inventory
+            if (item := state.items.get(item_id)) is not None
+            and item.type is ItemType.CAPTURE_KIT and item.condition > 0
+        )
+        if kit_ref and not owned and stock.get(kit_ref, 0) > 0:
+            price = trade_price(state, catalog, kit_ref)
+            if spent + price <= leader_money:
+                spent += price
+                plan.append((kit_ref, 1))
+    leader = group_leader_fn(group, members)
+    weapon = state.items.get(leader.equipped_weapon_id)
+    ammo_ref = weapon.properties.get("ammo_type") if weapon else None
+    if ammo_ref:
+        total_ammo = sum(
+            state.items[item_id].quantity
+            for npc in members for item_id in npc.inventory
+            if item_id in state.items
+            and state.items[item_id].type is ItemType.AMMO
+        )
+        if total_ammo < 6 and stock.get(ammo_ref, 0) >= 12:
+            price = trade_price(state, catalog, ammo_ref, 12)
+            if spent + price <= leader_money:
+                spent += price
+                plan.append((ammo_ref, 12))
+    # проактивная закупка комплектов только если не купили essentials
+    if not plan:
+        for kit_type, default_ref in PROACTIVE_KITS:
+            owned_any = any(
+                state.items[item_id].type is kit_type and state.items[item_id].condition > 0
+                for npc in members for item_id in npc.inventory
+                if item_id in state.items
+            )
+            if owned_any or stock.get(default_ref, 0) <= 0:
+                continue
+            price = trade_price(state, catalog, default_ref)
+            if spent + price <= leader_money:
+                spent += price
+                plan.append((default_ref, 1))
+    return plan
+
+
+def process_rest_trade(state, catalog, hour: int, resting_groups: list[HumanGroup],
+                       purchase_plan_fn, rest_heal_fn, sell_loot_fn,
+                       active_members_fn, group_leader_fn, sync_items_fn,
+                       give_item_fn, combat_human_ids) -> None:
+    """Торговля как час отдыха у торговца: сначала продажа, потом закупка. (§16)"""
+    traders = [
+        npc for npc in state.stationary_humans
+        if npc.stationary_role == "trader" and npc.status == EntityStatus.ACTIVE
+    ]
+    for group in resting_groups:
+        members = active_members_fn(state, group)
+        if not members or any(npc.id in combat_human_ids for npc in members):
+            continue
+        rest_heal_fn(state, group, members)
+        if not traders:
+            continue
+        trader = next(
+            (t for t in traders if t.sector_id == group.sector_id), None,
+        )
+        if trader is None:
+            continue
+        leader = group_leader_fn(group, members)
+        stock = state.trader_stock.setdefault(trader.id, {})
+        # сначала продажа добычи — освобождает деньги для закупки
+        initial_money = leader.money
+        sell_loot_fn(state, leader, trader)
+        # buyer money = initial + proceeds from sell
+        buyer_money = leader.money
+        for item_ref, quantity in purchase_plan_fn(
+            state, catalog, group, members, stock, buyer_money
+        ):
+            price = trade_price(state, catalog, item_ref, quantity)
+            if leader.money < price or stock.get(item_ref, 0) < quantity:
+                continue
+            stock[item_ref] -= quantity
+            leader.money -= price
+            trader.money = getattr(trader, "money", 0) + price
+            item = catalog.create_item(
+                state.next_item_id, item_ref, quantity=quantity,
+            )
+            state.next_item_id += 1
+            state.items[item.id] = item
+            give_item_fn(item, leader.id, leader.inventory)
+            sync_items_fn(state, leader)
+
+
+# Константы для process_rest_exchanges (§14.3)
+REST_EXCHANGE_RELATION = 20   # обмен информацией
+REST_TRADE_RELATION = 40      # меновая торговля ценностями
+REST_TRADE_PRICE_SHARE = 0.8  # цена меновой сделки от базовой стоимости
+
+
+def exchange_knowledge(group_a: HumanGroup, group_b: HumanGroup, state, hour: int) -> None:
+    """Обмен сведениями между лидерами отдыхающих групп. (§17)"""
+    npcs = {npc.id: npc for npc in state.humans}
+    leader_a = npcs.get(group_a.leader_id)
+    leader_b = npcs.get(group_b.leader_id)
+    if leader_a is None or leader_b is None:
+        return
+    kb_a = state.knowledge_bases.get(leader_a.id)
+    kb_b = state.knowledge_bases.get(leader_b.id)
+    if kb_a is None or kb_b is None:
+        return
+    for source, target, owner in ((kb_a, kb_b, leader_b), (kb_b, kb_a, leader_a)):
+        existing = {(f.fact_type, f.subject_id) for f in target.facts}
+        for fact in source.facts:
+            if (fact.fact_type, fact.subject_id) in existing:
+                continue
+            target.add_manual(
+                owner.id, fact.fact_type, fact.subject_id,
+                dict(fact.payload), hour, source="conversation",
+            )
+
+
+def barter_groups(group_a: HumanGroup, group_b: HumanGroup, sector_id: int,
+                  state, hour: int, give_item_fn) -> None:
+    """Меновая торговля ценностью между отдыхающими группами. (§14.3)"""
+    npcs = {npc.id: npc for npc in state.humans}
+    leader_a = npcs.get(group_a.leader_id)
+    leader_b = npcs.get(group_b.leader_id)
+    if leader_a is None or leader_b is None:
+        return
+    sellable = (
+        ItemType.ARTIFACT, ItemType.MONSTER_PART,
+        ItemType.ANOMALY_PART, ItemType.LIVE_MONSTER,
+    )
+    seller, buyer = (leader_a, leader_b) if leader_a.money <= leader_b.money else (leader_b, leader_a)
+    goods = [
+        state.items[item_id] for item_id in seller.inventory
+        if item_id in state.items
+        and state.items[item_id].type in sellable
+    ]
+    if not goods:
+        return
+    item = max(goods, key=lambda entry: entry.base_value)
+    price = round(item.base_value * REST_TRADE_PRICE_SHARE, 1)
+    if buyer.money < price:
+        return
+    seller.inventory.remove(item.id)
+    give_item_fn(item, buyer.id, buyer.inventory)
+    seller.money += price
+    buyer.money -= price
+    state.news_manager.create_event(
+        hour=hour, minute=50, sector_id=sector_id,
+        event_type="rest_trade",
+        participants=[seller.id, buyer.id],
+        result="barter", importance=10,
+        summary=f"NPC {buyer.id} купил «{item.name}» у NPC {seller.id} за {price}",
+        details={"item_id": item.id, "price": price},
+    )
+
+
+def process_rest_exchanges(state, hour: int, resting_groups: list[HumanGroup],
+                           exchange_fn, barter_fn) -> None:
+    """Обмен информацией и ценностями между отдыхающими группами. (§14.3)"""
+    by_sector: dict[int, list[HumanGroup]] = {}
+    for group in resting_groups:
+        by_sector.setdefault(group.sector_id, []).append(group)
+    for sector_id, groups in by_sector.items():
+        for index, first in enumerate(groups):
+            for second in groups[index + 1:]:
+                first_faction = group_faction(first, state)
+                second_faction = group_faction(second, state)
+                if first_faction is None or second_faction is None:
+                    continue
+                relation = state.faction_relations.get(first_faction, second_faction)
+                if relation >= REST_EXCHANGE_RELATION:
+                    exchange_fn(first, second, state, hour)
+                if relation >= REST_TRADE_RELATION:
+                    barter_fn(first, second, sector_id, state, hour)
+                    # Улучшение отношений при торговле (§15.2, #17 инвариант)
+                    delta = 3
+                    evt = state.news_manager.create_event(
+                        hour=hour, minute=55, sector_id=sector_id,
+                        event_type="faction_cooperation",
+                        participants=[],
+                        result="trade",
+                        importance=15,
+                        summary=f"Торговля: {first_faction} ↔ {second_faction} +{delta}",
+                        details={"delta": delta, "sector_id": sector_id},
+                        notified_factions=[first_faction, second_faction],
+                    )
+                    state.faction_relations.change(first_faction, second_faction, delta)
+                    log_relation_change(state, hour, first_faction, second_faction, delta, evt.id)

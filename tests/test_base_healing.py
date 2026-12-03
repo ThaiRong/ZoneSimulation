@@ -6,6 +6,7 @@ from zonesim.ai import EXIT, REST, SLEEP, IntentionContext, evaluate_actions
 from zonesim.simulation.engine import SimulationEngine
 from zonesim.world.entity import EntityStatus
 from zonesim.world.faction import home_sector_id
+from zonesim.economy.pricing import trade_price
 
 from tests.test_actions_integration import _solo_group
 
@@ -33,7 +34,7 @@ class TestBaseHealing:
         self._at_home(engine, npc, group)
         npc.health = 20
         npc.money = 500.0
-        cost = round(engine.trade_price("gear.medkit.sanitar2") / 2, 1)
+        cost = round(trade_price(engine.state, engine.catalog, "gear.medkit.sanitar2") / 2, 1)
         hour = engine.state.time.hour
 
         engine._rest_tick(npc)          # первый час: оплата курса + 50%
@@ -51,7 +52,7 @@ class TestBaseHealing:
         self._at_home(engine, npc, group)
         npc.health = 10
         npc.money = 1000.0
-        cost = round(engine.trade_price("gear.medkit.sanitar2") / 2, 1)
+        cost = round(trade_price(engine.state, engine.catalog, "gear.medkit.sanitar2") / 2, 1)
         hour = engine.state.time.hour
 
         engine._rest_tick(npc)

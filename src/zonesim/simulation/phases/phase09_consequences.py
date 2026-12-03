@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from zonesim.simulation.context import SimulationContext
 from zonesim.world.groups import sync_human_groups
+from zonesim.economy.export import process_daily_export
 
 
 def run_phase9_consequences(ctx: SimulationContext) -> None:
@@ -24,4 +25,4 @@ def run_phase9_consequences(ctx: SimulationContext) -> None:
 
     # Экспорт артефактов и ресурсов (ежедневно)
     if state.time.hour % 24 == 7:
-        engine._process_daily_export(hour)
+        process_daily_export(state, hour)

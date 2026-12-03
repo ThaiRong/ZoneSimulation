@@ -15,6 +15,13 @@ from zonesim.economy.guards import process_guard_rotation
 from zonesim.anomalies.emission import (
     emission_active, apply_emission_exposure, process_emission_schedule,
 )
+from zonesim.economy.trader import (
+    process_conditional_trader_schedule,
+    schedule_conditional_trader,
+    broadcast_conditional_trader_info,
+    spawn_conditional_trader,
+    expire_conditional_trader_if_expired,
+)
 from zonesim.world.entity import EntityStatus, HumanNPC, Monster
 from zonesim.world.group import HumanGroup
 
@@ -89,5 +96,10 @@ def run_phase1_scheduled(ctx: SimulationContext) -> None:
     process_guard_rotation(state, hour, engine.catalog)
 
     # === Ситуативный торговец ===
-    engine._process_conditional_trader_schedule(hour)
-    engine._expire_conditional_trader_if_expired(hour)
+    process_conditional_trader_schedule(
+        state, hour,
+        schedule_fn=schedule_conditional_trader,
+        broadcast_fn=broadcast_conditional_trader_info,
+        spawn_fn=spawn_conditional_trader,
+    )
+    expire_conditional_trader_if_expired(state, hour, schedule_fn=schedule_conditional_trader)

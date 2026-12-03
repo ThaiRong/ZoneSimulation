@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from zonesim.economy.trader import find_trader_for_item, TRADER_START_QTY
+
 
 def calculate_stock_multiplier(
     current_stock: int,
@@ -140,3 +142,35 @@ def should_buy(sell_price: float, npc_money: float, urgency: float = 0.0) -> boo
 def should_sell(npc_item_value: float, buy_price: float, npc_money: float) -> bool:
     """Решает, должен ли NPC продать товар торговцу."""
     return buy_price > npc_item_value * 0.3
+
+
+# Надбавка торговца (§16.3)
+TRADE_MARKUP = 1.2
+
+
+def trade_price(state, catalog, item_ref: str, quantity: int = 1) -> float:
+    """Цена покупки у торговца с учётом stock_multiplier (§16.3).
+
+    state — SimulationState (для trader_stock)
+    catalog — ItemCatalog (для получения entry по item_ref)
+    """
+    entry = catalog.get(item_ref)
+    base_price = entry["base_value"] * entry.get("quality", 1.0)
+
+    # Находим торговца для этого предмета
+    trader_id = find_trader_for_item(state, item_ref)
+
+    if trader_id is None:
+        # Фоллбэк: простая формула
+        return round(base_price * TRADE_MARKUP * quantity, 1)
+
+    # Получаем текущий запас
+    stock = state.trader_stock.get(trader_id, {})
+    current_stock = stock.get(item_ref, 0)
+    target_stock = TRADER_START_QTY.get(entry["category"], 1)
+
+    # Используем формулы ТЗ §16.3
+    type_mult = get_type_multiplier(item_ref)
+    sell_price = calculate_sell_price(base_price, current_stock, target_stock, type_mult)
+
+    return round(sell_price * quantity, 1)

@@ -2,18 +2,24 @@
 
 import pytest
 
-from zonesim.actions.capture import group_can_capture
+from zonesim.actions.capture import group_can_capture, capture_target
 from zonesim.actions.destroy import group_can_destroy
 from zonesim.ai import CAPTURE, DESTROY, IntentionContext, evaluate_actions
 from zonesim.anomalies.artifact import Artifact
 from zonesim.anomalies.core import Anomaly, AnomalyStatus, AnomalyType
 from zonesim.economy.trade import CaptureManager
+from zonesim.economy.trader import (
+    process_rest_trade, purchase_plan, sell_loot,
+)
+from zonesim.economy.pricing import trade_price
+from zonesim.needs.healing import rest_heal
 from zonesim.persistence.serialization import state_to_dict
 from zonesim.simulation.engine import SimulationEngine
-from zonesim.world.groups import sync_monster_groups, sync_human_groups
+from zonesim.world.groups import sync_monster_groups, sync_human_groups, group_leader
+from zonesim.world.groups import active_members
 from zonesim.world.entity import EntityStatus, Monster, MonsterSpecies
 from zonesim.world.group import HumanGroup
-from zonesim.world.item import ItemType, create_item, give_item
+from zonesim.world.item import ItemType, create_item, give_item, sync_npc_from_items
 
 
 def _ctx(**overrides):
@@ -267,9 +273,23 @@ class TestTrading:
                 engine.state.items.pop(item_id)
         npc.money = 500.0
         stock_before = engine.state.trader_stock[trader.id]["gear.medkit.sanitar2"]
-        price_before = engine.trade_price("gear.medkit.sanitar2")  # цена ДО покупки
+        price_before = trade_price(engine.state, engine.catalog, "gear.medkit.sanitar2")  # цена ДО покупки
 
-        engine._process_rest_trade(engine.state.time.hour, [group])
+        process_rest_trade(
+            engine.state, engine.catalog, engine.state.time.hour, [group],
+            purchase_plan_fn=lambda s, c, g, m, stk, lm: purchase_plan(
+                s, c, g, m, stk, lm,
+                capture_target_fn=capture_target,
+                group_leader_fn=group_leader,
+            ),
+            rest_heal_fn=rest_heal,
+            sell_loot_fn=sell_loot,
+            active_members_fn=active_members,
+            group_leader_fn=group_leader,
+            sync_items_fn=sync_npc_from_items,
+            give_item_fn=give_item,
+            combat_human_ids=engine._combat_human_ids,
+        )
 
         # Проверяем что куплен только медикит (не detector!)
         medkits = [
@@ -298,7 +318,21 @@ class TestTrading:
         artifact = create_item(engine.state, ItemType.ARTIFACT, "Артефакт", 500.0, owner_id=npc.id)
         npc.money = 0.0
 
-        engine._process_rest_trade(engine.state.time.hour, [group])
+        process_rest_trade(
+            engine.state, engine.catalog, engine.state.time.hour, [group],
+            purchase_plan_fn=lambda s, c, g, m, stk, lm: purchase_plan(
+                s, c, g, m, stk, lm,
+                capture_target_fn=capture_target,
+                group_leader_fn=group_leader,
+            ),
+            rest_heal_fn=rest_heal,
+            sell_loot_fn=sell_loot,
+            active_members_fn=active_members,
+            group_leader_fn=group_leader,
+            sync_items_fn=sync_npc_from_items,
+            give_item_fn=give_item,
+            combat_human_ids=engine._combat_human_ids,
+        )
 
         assert npc.money == pytest.approx(300.0)  # 500 × 0.6
         assert artifact.id not in engine.state.items

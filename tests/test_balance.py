@@ -7,10 +7,13 @@ from zonesim.anomalies.core import Anomaly, AnomalyStatus, AnomalyType
 from zonesim.combat import CombatSystem
 from zonesim.combat.base import Combatant
 from zonesim.simulation.engine import SimulationEngine
-from zonesim.world.groups import sync_monster_groups
+from zonesim.world.groups import sync_monster_groups, group_leader, active_members
 from zonesim.simulation.phases import run_phase6_detections
 from zonesim.world.entity import EntityStatus, Monster, MonsterSpecies
-from zonesim.world.item import ItemType, give_item
+from zonesim.world.item import ItemType, give_item, sync_npc_from_items
+from zonesim.economy.trader import process_rest_trade, purchase_plan, sell_loot
+from zonesim.needs.healing import rest_heal
+from zonesim.actions.capture import capture_target
 
 from tests.test_actions_integration import _solo_group
 from tests.test_rest_trade import _trader_sector
@@ -154,7 +157,21 @@ class TestRestHealing:
         npc_b.health = 50
         hour = engine.state.time.hour
 
-        engine._process_rest_trade(hour, [group])
+        process_rest_trade(
+            engine.state, engine.catalog, hour, [group],
+            purchase_plan_fn=lambda s, c, g, m, stk, lm: purchase_plan(
+                s, c, g, m, stk, lm,
+                capture_target_fn=capture_target,
+                group_leader_fn=group_leader,
+            ),
+            rest_heal_fn=rest_heal,
+            sell_loot_fn=sell_loot,
+            active_members_fn=active_members,
+            group_leader_fn=group_leader,
+            sync_items_fn=sync_npc_from_items,
+            give_item_fn=give_item,
+            combat_human_ids=engine._combat_human_ids,
+        )
 
         assert npc_a.health == 70  # 40 + 30
         assert npc_b.health == 80  # 50 + 30, второй заряд той же аптечки

@@ -7,8 +7,18 @@ from zonesim.knowledge.fact import KnowledgeBase, KnowledgeType
 from zonesim.simulation.engine import SimulationEngine
 from zonesim.world.entity import EntityStatus
 from zonesim.world.group import HumanGroup
-from zonesim.world.item import ItemType
-from zonesim.world.item import create_item
+from zonesim.world.item import ItemType, create_item
+from zonesim.world.groups import active_members, group_leader
+from zonesim.world.item import give_item, sync_npc_from_items
+from zonesim.economy.trader import (
+    process_rest_trade, process_rest_exchanges,
+    exchange_knowledge, barter_groups, purchase_plan,
+    sell_loot,
+)
+from zonesim.economy.pricing import trade_price
+from zonesim.combat.medkit import use_medkit_charge
+from zonesim.needs.healing import rest_heal
+from zonesim.actions.capture import capture_target
 
 from tests.test_actions_integration import _solo_group
 
@@ -119,8 +129,22 @@ class TestRestTrade:
                 npc.inventory.remove(item_id)
                 engine.state.items.pop(item_id)
 
-        price_before = engine.trade_price("gear.medkit.sanitar2")  # цена ДО покупки
-        engine._process_rest_trade(engine.state.time.hour, [group])
+        price_before = trade_price(engine.state, engine.catalog, "gear.medkit.sanitar2")  # цена ДО покупки
+        process_rest_trade(
+            engine.state, engine.catalog, engine.state.time.hour, [group],
+            purchase_plan_fn=lambda s, c, g, m, stk, lm: purchase_plan(
+                s, c, g, m, stk, lm,
+                capture_target_fn=capture_target,
+                group_leader_fn=group_leader,
+            ),
+            rest_heal_fn=rest_heal,
+            sell_loot_fn=sell_loot,
+            active_members_fn=active_members,
+            group_leader_fn=group_leader,
+            sync_items_fn=sync_npc_from_items,
+            give_item_fn=give_item,
+            combat_human_ids=engine._combat_human_ids,
+        )
 
         assert artifact.id not in engine.state.items  # продано
         medkits = [
@@ -138,7 +162,21 @@ class TestRestTrade:
         npc.sector_id = trader.sector_id
         npc.money = 0.0
 
-        engine._process_rest_trade(engine.state.time.hour, [])
+        process_rest_trade(
+            engine.state, engine.catalog, engine.state.time.hour, [],
+            purchase_plan_fn=lambda s, c, g, m, stk, lm: purchase_plan(
+                s, c, g, m, stk, lm,
+                capture_target_fn=capture_target,
+                group_leader_fn=group_leader,
+            ),
+            rest_heal_fn=rest_heal,
+            sell_loot_fn=sell_loot,
+            active_members_fn=active_members,
+            group_leader_fn=group_leader,
+            sync_items_fn=sync_npc_from_items,
+            give_item_fn=give_item,
+            combat_human_ids=engine._combat_human_ids,
+        )
 
         assert npc.money == 0.0
 
@@ -159,7 +197,11 @@ class TestRestExchange:
         kb_a.add_manual(npc_a.id, KnowledgeType.ANOMALY, 777, {"sector_id": 5}, 1)
         engine.state.knowledge_bases.setdefault(npc_b.id, KnowledgeBase())
 
-        engine._process_rest_exchanges(engine.state.time.hour, [group_a, group_b])
+        process_rest_exchanges(
+            engine.state, engine.state.time.hour, [group_a, group_b],
+            exchange_fn=exchange_knowledge,
+            barter_fn=barter_groups,
+        )
 
         kb_b = engine.state.knowledge_bases[npc_b.id]
         facts = kb_b.get_facts(KnowledgeType.ANOMALY, subject_id=777)
@@ -174,7 +216,11 @@ class TestRestExchange:
         kb_a.add_manual(npc_a.id, KnowledgeType.ANOMALY, 777, {"sector_id": 5}, 1)
         engine.state.knowledge_bases.setdefault(npc_b.id, KnowledgeBase())
 
-        engine._process_rest_exchanges(engine.state.time.hour, [group_a, group_b])
+        process_rest_exchanges(
+            engine.state, engine.state.time.hour, [group_a, group_b],
+            exchange_fn=exchange_knowledge,
+            barter_fn=barter_groups,
+        )
 
         kb_b = engine.state.knowledge_bases[npc_b.id]
         assert kb_b.get_facts(KnowledgeType.ANOMALY, subject_id=777) == []
@@ -186,7 +232,11 @@ class TestRestExchange:
         npc_a.money = 0
         npc_b.money = 1000
 
-        engine._process_rest_exchanges(engine.state.time.hour, [group_a, group_b])
+        process_rest_exchanges(
+            engine.state, engine.state.time.hour, [group_a, group_b],
+            exchange_fn=exchange_knowledge,
+            barter_fn=barter_groups,
+        )
 
         assert artifact.id in npc_b.inventory
         assert npc_b.money == pytest.approx(600.0)  # 500 × 0.8
@@ -200,7 +250,11 @@ class TestRestExchange:
         artifact = create_item(engine.state, ItemType.ARTIFACT, "Артефакт", 500.0, owner_id=npc_a.id)
         npc_b.money = 1000
 
-        engine._process_rest_exchanges(engine.state.time.hour, [group_a, group_b])
+        process_rest_exchanges(
+            engine.state, engine.state.time.hour, [group_a, group_b],
+            exchange_fn=exchange_knowledge,
+            barter_fn=barter_groups,
+        )
 
         assert artifact.id in npc_a.inventory
         assert npc_b.money == 1000

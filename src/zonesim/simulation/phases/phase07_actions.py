@@ -24,8 +24,17 @@ from zonesim.needs.sleep import (
 )
 from zonesim.simulation.context import SimulationContext
 from zonesim.world.entity import EntityStatus
-from zonesim.world.groups import active_members
+from zonesim.world.groups import active_members, group_leader
 from zonesim.world.shelter import process_create_shelter
+from zonesim.world.item import give_item, sync_npc_from_items
+from zonesim.economy.trader import (
+    process_rest_exchanges, process_rest_trade,
+    exchange_knowledge, barter_groups, purchase_plan,
+    sell_loot,
+)
+from zonesim.economy.pricing import trade_price
+from zonesim.economy.faction import group_faction
+from zonesim.relations.journal import log_relation_change
 from zonesim.combat.execution import execute_battles
 
 
@@ -57,8 +66,26 @@ def run_phase7_actions(ctx: SimulationContext) -> None:
         group for group in state.human_groups.values()
         if group.intention == REST
     ]
-    engine._process_rest_exchanges(hour, resting_groups)
-    engine._process_rest_trade(hour, resting_groups)
+    process_rest_exchanges(
+        state, hour, resting_groups,
+        exchange_fn=exchange_knowledge,
+        barter_fn=barter_groups,
+    )
+    process_rest_trade(
+        state, engine.catalog, hour, resting_groups,
+        purchase_plan_fn=lambda s, c, g, m, stk, lm: purchase_plan(
+            s, c, g, m, stk, lm,
+            capture_target_fn=capture_target,
+            group_leader_fn=group_leader,
+        ),
+        rest_heal_fn=rest_heal,
+        sell_loot_fn=sell_loot,
+        active_members_fn=active_members,
+        group_leader_fn=group_leader,
+        sync_items_fn=sync_npc_from_items,
+        give_item_fn=give_item,
+        combat_human_ids=engine._combat_human_ids,
+    )
 
     # Создание убежищ (§7.10)
     for group in state.human_groups.values():

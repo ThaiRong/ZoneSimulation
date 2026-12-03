@@ -17,7 +17,9 @@ from zonesim.ai import (
     choose_explore_target,
     edge_cost,
     edge_key,
+    known_anomaly_sectors,
 )
+from zonesim.knowledge.fact import KnowledgeType
 from zonesim.anomalies.emission import emission_active
 from zonesim.needs.sleep import STAMINA_COST_MOVEMENT, update_stamina
 from zonesim.simulation.context import SimulationContext
@@ -60,7 +62,10 @@ def run_phase5_movement(ctx: SimulationContext) -> None:
             else:
                 continue  # остальные движения запрещены
 
-        avoid = engine._known_anomaly_sectors(leader)
+        kb = state.knowledge_bases.get(leader.id)
+        avoid = set()
+        if kb:
+            avoid = known_anomaly_sectors(kb.get_facts(KnowledgeType.ANOMALY))
         trails = trail_set(state)
         if group.intention == EXPLORE:
             memory = state.visit_memory.setdefault(leader.id, {})
