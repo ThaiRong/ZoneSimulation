@@ -69,7 +69,7 @@ def apply_battle_result(
     from zonesim.anomalies.emission import mark_group_emission_exposed
     from zonesim.world.shelter import stale_shelter_occupied_knowledge
     from zonesim.relations.journal import log_relation_change
-    from zonesim.world.item import sync_npc_from_items
+    from zonesim.world.item import sync_items_from_npc
     from zonesim.world.entity import HumanNPC, Monster
 
     entities = {
@@ -84,7 +84,7 @@ def apply_battle_result(
             if combatant.is_human:
                 setattr(entity, field_name, getattr(combatant, field_name))
         if combatant.is_human:
-            sync_npc_from_items(state, entity)
+            sync_items_from_npc(state, entity)
             damage_carried_valuables(state, entity, combat, result)
         if not combatant.is_alive:
             entity.status = EntityStatus.DEAD

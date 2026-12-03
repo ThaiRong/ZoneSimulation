@@ -22,6 +22,8 @@ import textwrap
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.stdout.reconfigure(encoding="utf-8")
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SRC = REPO_ROOT / "src" / "zonesim"
 B1_PRE_COMMIT = "f04dade"
@@ -842,7 +844,7 @@ BATCH_B8 = [
             (r"\bself\.state\.anomalies\b", "state.anomalies"),
             (r"\bself\.state\.sectors\b", "state.sectors"),
             (r"\bself\.state\.rng\.random\(\)", "state.rng.random()"),
-            (r"\bself\._sync_items_from_npc\b", "sync_npc_from_items"),
+            (r"\bself\._sync_items_from_npc\b", "sync_items_from_npc"),
             (r"\bself\._apply_battle_result\b", "apply_battle_result"),
             (r"\bself\._damage_carried_valuables\b", "damage_carried_valuables"),
             (r"\bshelter_sector_ids\(self\.state\)", "shelter_sector_ids(state)"),
@@ -864,7 +866,7 @@ BATCH_B8 = [
             (r"\bself\.state\.news_manager\b", "state.news_manager"),
             (r"\bself\.state\.faction_relations\b", "state.faction_relations"),
             (r"\bself\.state\.emission_exposed\b", "state.emission_exposed"),
-            (r"\bself\._sync_items_from_npc\b", "sync_npc_from_items"),
+            (r"\bself\._sync_items_from_npc\b", "sync_items_from_npc"),
             (r"\bself\._damage_carried_valuables\b", "damage_carried_valuables"),
             (r"\bself\._combat_human_ids\b", "combat_human_ids"),
             (r"\bself\._combat_monster_ids\b", "combat_monster_ids"),
@@ -886,6 +888,15 @@ BATCH_B8 = [
             (r"\bself\.state\.rng\b", "state.rng"),
             (r"\bself\.state\.items\b", "state.items"),
             (r"\bself\.state\.rng\.random\(\)", "state.rng.random()"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_sync_items_from_npc", "sync_items_from_npc", "world/item.py",
+        rules=[
+            (r"\bself\.state\b", "state"),
+            (r"\bself\.state\.items\b", "state.items"),
         ],
         expected_mismatches=[],
         mismatch_note="",
@@ -1029,9 +1040,9 @@ def audit_b8_both():
 
 
 def audit_b8():
-    """Аудит батча B8: 3 метода (execute_battles, apply_battle_result, damage_carried_valuables)."""
+    """Аудит батча B8: 4 метода (execute_battles, apply_battle_result, damage_carried_valuables, sync_items_from_npc)."""
     print("=" * 70)
-    print("AUDIT BATCH B8: Battle execution (execute_battles, apply_battle_result, damage_carried_valuables)")
+    print("AUDIT BATCH B8: Battle execution (execute_battles, apply_battle_result, damage_carried_valuables, sync_items_from_npc)")
     print("Pre-batch commit: " + B8_PRE_COMMIT)
     print("=" * 70)
 

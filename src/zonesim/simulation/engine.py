@@ -796,24 +796,6 @@ class SimulationEngine:
             details={"item_id": item.id, "price": price},
         )
 
-    def _sync_items_from_npc(self, npc: HumanNPC) -> None:
-        weapon = self.state.items.get(npc.equipped_weapon_id)
-        armor = self.state.items.get(npc.equipped_armor_id)
-        if weapon:
-            weapon.condition = max(0, min(100, npc.weapon_condition))
-        if armor:
-            armor.condition = max(0, min(100, npc.armor_condition))
-        for item_type, amount in (
-            (ItemType.AMMO, getattr(npc, "ammo", 0)),
-            (ItemType.MEDICINE, getattr(npc, "medicines", 0)),
-        ):
-            stacks = [
-                self.state.items[item_id] for item_id in npc.inventory
-                if self.state.items[item_id].type is item_type
-            ]
-            for index, item in enumerate(stacks):
-                item.quantity = max(0, amount) if index == 0 else 0
-
     # === Инвариант #17: журнал изменений отношений фракций ===
 
     def _save_relation_snapshot(self) -> None:

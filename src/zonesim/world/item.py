@@ -134,6 +134,30 @@ def sync_npc_from_items(state, npc: HumanNPC) -> None:
     )
 
 
+def sync_items_from_npc(state, npc: HumanNPC) -> None:
+    """Синхронизирует характеристики предметов с данными NPC (обратная синхронизация).
+
+    Выносит condition и quantity из HumanNPC обратно в Items.
+    (противоположно sync_npc_from_items — синхронизация «NPC→предметы».)
+    """
+    weapon = state.items.get(npc.equipped_weapon_id)
+    armor = state.items.get(npc.equipped_armor_id)
+    if weapon:
+        weapon.condition = max(0, min(100, npc.weapon_condition))
+    if armor:
+        armor.condition = max(0, min(100, npc.armor_condition))
+    for item_type, amount in (
+        (ItemType.AMMO, getattr(npc, "ammo", 0)),
+        (ItemType.MEDICINE, getattr(npc, "medicines", 0)),
+    ):
+        stacks = [
+            state.items[item_id] for item_id in npc.inventory
+            if state.items[item_id].type is item_type
+        ]
+        for index, item in enumerate(stacks):
+            item.quantity = max(0, amount) if index == 0 else 0
+
+
 def spawn_catalog_item(state, catalog, item_ref: str, owner_id: int,
                        quantity: int = 1) -> Item:
     """Создаёт предмет из каталога и добавляет владельцу. (§7.8)"""
