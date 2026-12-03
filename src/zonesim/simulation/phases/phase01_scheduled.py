@@ -100,6 +100,6 @@ def run_phase1_scheduled(ctx: SimulationContext) -> None:
         state, hour,
         schedule_fn=schedule_conditional_trader,
         broadcast_fn=broadcast_conditional_trader_info,
-        spawn_fn=spawn_conditional_trader,
+        spawn_fn=lambda s, h: spawn_conditional_trader(s, h, engine.catalog),
     )
     expire_conditional_trader_if_expired(state, hour, schedule_fn=schedule_conditional_trader)
