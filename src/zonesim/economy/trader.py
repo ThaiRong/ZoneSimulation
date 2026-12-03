@@ -10,11 +10,10 @@ from zonesim.world.item import ItemType, consume_item
 from zonesim.world.entity import EntityStatus
 from zonesim.world.item import give_starting_equipment
 from zonesim.knowledge.fact import KnowledgeBase, KnowledgeType
-from zonesim.ai import AnomalyStatus
+from zonesim.anomalies.core import AnomalyStatus
 from zonesim.monsters.behavior import species_value
-from zonesim.economy.faction import group_faction
+from zonesim.world.faction import group_faction
 from zonesim.relations.journal import log_relation_change
-from zonesim.economy.pricing import trade_price
 
 if TYPE_CHECKING:
     from zonesim.simulation.state import SimulationState
@@ -397,6 +396,7 @@ def purchase_plan(state, catalog, group: HumanGroup, members: list[HumanNPC],
                   stock: dict[str, int], leader_money: float = 0.0,
                   capture_target_fn=None, group_leader_fn=None) -> list[tuple[str, int]]:
     """Приоритетный список покупок группы у торговца. (§16)"""
+    from zonesim.economy.pricing import trade_price as _trade_price
     plan: list[tuple[str, int]] = []
     spent = 0.0
     has_medkit = any(
@@ -406,7 +406,7 @@ def purchase_plan(state, catalog, group: HumanGroup, members: list[HumanNPC],
     )
     if not has_medkit and stock.get("gear.medkit.sanitar2", 0) > 0:
         ref = "gear.medkit.sanitar2"
-        price = trade_price(state, catalog, ref)
+        price = _trade_price(state, catalog, ref)
         if spent + price <= leader_money:
             spent += price
             plan.append((ref, 1))
@@ -426,7 +426,7 @@ def purchase_plan(state, catalog, group: HumanGroup, members: list[HumanNPC],
             and item.type is ItemType.DESTROY_KIT and item.condition > 0
         )
         if not owned and stock.get(kit_ref, 0) > 0:
-            price = trade_price(state, catalog, kit_ref)
+            price = _trade_price(state, catalog, kit_ref)
             if spent + price <= leader_money:
                 spent += price
                 plan.append((kit_ref, 1))
@@ -442,7 +442,7 @@ def purchase_plan(state, catalog, group: HumanGroup, members: list[HumanNPC],
             and item.type is ItemType.CAPTURE_KIT and item.condition > 0
         )
         if kit_ref and not owned and stock.get(kit_ref, 0) > 0:
-            price = trade_price(state, catalog, kit_ref)
+            price = _trade_price(state, catalog, kit_ref)
             if spent + price <= leader_money:
                 spent += price
                 plan.append((kit_ref, 1))
@@ -457,7 +457,7 @@ def purchase_plan(state, catalog, group: HumanGroup, members: list[HumanNPC],
             and state.items[item_id].type is ItemType.AMMO
         )
         if total_ammo < 6 and stock.get(ammo_ref, 0) >= 12:
-            price = trade_price(state, catalog, ammo_ref, 12)
+            price = _trade_price(state, catalog, ammo_ref, 12)
             if spent + price <= leader_money:
                 spent += price
                 plan.append((ammo_ref, 12))
@@ -471,7 +471,7 @@ def purchase_plan(state, catalog, group: HumanGroup, members: list[HumanNPC],
             )
             if owned_any or stock.get(default_ref, 0) <= 0:
                 continue
-            price = trade_price(state, catalog, default_ref)
+            price = _trade_price(state, catalog, default_ref)
             if spent + price <= leader_money:
                 spent += price
                 plan.append((default_ref, 1))
@@ -483,6 +483,7 @@ def process_rest_trade(state, catalog, hour: int, resting_groups: list[HumanGrou
                        active_members_fn, group_leader_fn, sync_items_fn,
                        give_item_fn, combat_human_ids) -> None:
     """Торговля как час отдыха у торговца: сначала продажа, потом закупка. (§16)"""
+    from zonesim.economy.pricing import trade_price as _trade_price
     traders = [
         npc for npc in state.stationary_humans
         if npc.stationary_role == "trader" and npc.status == EntityStatus.ACTIVE
@@ -509,7 +510,7 @@ def process_rest_trade(state, catalog, hour: int, resting_groups: list[HumanGrou
         for item_ref, quantity in purchase_plan_fn(
             state, catalog, group, members, stock, buyer_money
         ):
-            price = trade_price(state, catalog, item_ref, quantity)
+            price = _trade_price(state, catalog, item_ref, quantity)
             if leader.money < price or stock.get(item_ref, 0) < quantity:
                 continue
             stock[item_ref] -= quantity

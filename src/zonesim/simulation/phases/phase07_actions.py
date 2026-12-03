@@ -33,7 +33,7 @@ from zonesim.economy.trader import (
     sell_loot,
 )
 from zonesim.economy.pricing import trade_price
-from zonesim.economy.faction import group_faction
+from zonesim.world.faction import group_faction
 from zonesim.relations.journal import log_relation_change
 from zonesim.combat.execution import execute_battles
 
