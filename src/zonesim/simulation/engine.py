@@ -657,7 +657,7 @@ class SimulationEngine:
         hour = self.state.time.hour
         heal_until = getattr(npc, "base_heal_until", -100)
         if hour >= heal_until:
-            course_cost = round(self.trade_price("gear.medkit.sanitar2") / 2, 1)
+            course_cost = round(trade_price(self.state, self.catalog, "gear.medkit.sanitar2") / 2, 1)
             if npc.money < course_cost:
                 return  # не хватает денег — база не лечит
             npc.money -= course_cost
