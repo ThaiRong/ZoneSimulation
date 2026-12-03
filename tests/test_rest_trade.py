@@ -200,7 +200,7 @@ class TestRestExchange:
         process_rest_exchanges(
             engine.state, engine.state.time.hour, [group_a, group_b],
             exchange_fn=exchange_knowledge,
-            barter_fn=barter_groups,
+            barter_fn=lambda ga, gb, sid, st, hr: barter_groups(ga, gb, sid, st, hr, give_item),
         )
 
         kb_b = engine.state.knowledge_bases[npc_b.id]
@@ -219,7 +219,7 @@ class TestRestExchange:
         process_rest_exchanges(
             engine.state, engine.state.time.hour, [group_a, group_b],
             exchange_fn=exchange_knowledge,
-            barter_fn=barter_groups,
+            barter_fn=lambda ga, gb, sid, st, hr: barter_groups(ga, gb, sid, st, hr, give_item),
         )
 
         kb_b = engine.state.knowledge_bases[npc_b.id]
@@ -235,7 +235,7 @@ class TestRestExchange:
         process_rest_exchanges(
             engine.state, engine.state.time.hour, [group_a, group_b],
             exchange_fn=exchange_knowledge,
-            barter_fn=barter_groups,
+            barter_fn=lambda ga, gb, sid, st, hr: barter_groups(ga, gb, sid, st, hr, give_item),
         )
 
         assert artifact.id in npc_b.inventory
@@ -253,7 +253,7 @@ class TestRestExchange:
         process_rest_exchanges(
             engine.state, engine.state.time.hour, [group_a, group_b],
             exchange_fn=exchange_knowledge,
-            barter_fn=barter_groups,
+            barter_fn=lambda ga, gb, sid, st, hr: barter_groups(ga, gb, sid, st, hr, give_item),
         )
 
         assert artifact.id in npc_a.inventory
