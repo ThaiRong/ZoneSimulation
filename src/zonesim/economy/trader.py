@@ -7,7 +7,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any
 
 from zonesim.world.item import ItemType, consume_item
-from zonesim.world.entity import EntityStatus
+from zonesim.world.entity import EntityStatus, HumanNPC
 from zonesim.world.item import give_starting_equipment
 from zonesim.knowledge.fact import KnowledgeBase, KnowledgeType
 from zonesim.anomalies.core import AnomalyStatus
