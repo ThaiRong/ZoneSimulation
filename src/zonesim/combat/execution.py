@@ -50,6 +50,8 @@ def execute_battles(
             else CombatFactory.from_human(entity)
             for entity in battle["defenders"]
         ]
+        # Отступление не ведёт в сектора с активными аномалиями (§11.7);
+        # если обхода нет — маршрут остаётся прежним.
         anomaly_sectors = {
             a.sector_id for a in state.anomalies.values()
             if a.status == AnomalyStatus.ACTIVE
@@ -73,6 +75,7 @@ def execute_battles(
             relation=battle.get("relation", 0),
             attacker_ambush=battle.get("attacker_ambush", False),
             defender_ambush=battle.get("defender_ambush", False),
+            # базы и стационарные укрытия — опорные пункты при обороне (§7.16)
             defender_has_shelter=(
                 not battle["defender_is_monster"]
                 and battle["sector_id"] in shelter_sector_ids(state)
@@ -82,8 +85,8 @@ def execute_battles(
                 if state.sectors[battle["sector_id"]].is_faction_start
                 else 0.1
             ),
+            # Условие B: бой до исхода — люди не отступают/не сдаются
             force_no_retreat=battle.get("force_no_retreat", False),
         )
         result = combat.fight(state.rng.random)
-        apply_battle_result(state, battle, combat, result, hour,
-                            combat_human_ids, combat_monster_ids)
+        apply_battle_result(state, battle, combat, result, hour, combat_human_ids, combat_monster_ids)

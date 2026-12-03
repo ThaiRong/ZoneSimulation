@@ -839,13 +839,13 @@ BATCH_B8 = [
     MethodPair(
         "_execute_battles", "execute_battles", "combat/execution.py",
         rules=[
+            (r"\bself\.state\.", "state."),
             (r"\bself\.state\b", "state"),
-            (r"\bself\.state\.rng\b", "state.rng"),
-            (r"\bself\.state\.anomalies\b", "state.anomalies"),
-            (r"\bself\.state\.sectors\b", "state.sectors"),
-            (r"\bself\.state\.rng\.random\(\)", "state.rng.random()"),
+            (r"\bself\._pending_battles\b", "pending_battles"),
             (r"\bself\._sync_items_from_npc\b", "sync_items_from_npc"),
-            (r"\bself\._apply_battle_result\b", "apply_battle_result"),
+            # Полный вызов с новой сигнатурой (state + IDs добавлены)
+            (r"self\._apply_battle_result\(battle, combat, result, hour\)",
+             "apply_battle_result(state, battle, combat, result, hour, combat_human_ids, combat_monster_ids)"),
             (r"\bself\._damage_carried_valuables\b", "damage_carried_valuables"),
             (r"\bshelter_sector_ids\(self\.state\)", "shelter_sector_ids(state)"),
         ],
@@ -855,28 +855,21 @@ BATCH_B8 = [
     MethodPair(
         "_apply_battle_result", "apply_battle_result", "combat/results.py",
         rules=[
+            (r"\bself\.state\.", "state."),
             (r"\bself\.state\b", "state"),
-            (r"\bself\.state\.rng\b", "state.rng"),
-            (r"\bself\.state\.humans\b", "state.humans"),
-            (r"\bself\.state\.stationary_humans\b", "state.stationary_humans"),
-            (r"\bself\.state\.monsters\b", "state.monsters"),
-            (r"\bself\.state\.human_groups\b", "state.human_groups"),
-            (r"\bself\.state\.monster_groups\b", "state.monster_groups"),
-            (r"\bself\.state\.shelters\b", "state.shelters"),
-            (r"\bself\.state\.news_manager\b", "state.news_manager"),
-            (r"\bself\.state\.faction_relations\b", "state.faction_relations"),
-            (r"\bself\.state\.emission_exposed\b", "state.emission_exposed"),
             (r"\bself\._sync_items_from_npc\b", "sync_items_from_npc"),
             (r"\bself\._damage_carried_valuables\b", "damage_carried_valuables"),
             (r"\bself\._combat_human_ids\b", "combat_human_ids"),
             (r"\bself\._combat_monster_ids\b", "combat_monster_ids"),
-            (r"\bself\._combat_human_ids\.update\b", "combat_human_ids.update"),
-            (r"\bself\._combat_monster_ids\.update\b", "combat_monster_ids.update"),
+            (r"\bsync_items_from_npc\(entity\)", "sync_items_from_npc(state, entity)"),
+            (r"\bdamage_carried_valuables\(entity, combat, result\)",
+             "damage_carried_valuables(state, entity, combat, result)"),
             (r"\bemission_active\(self\.state,", "emission_active(state,"),
             (r"\bis_group_emission_sheltered\(self\.state,", "is_group_emission_sheltered(state,"),
             (r"\bmark_group_emission_exposed\(self\.state,", "mark_group_emission_exposed(state,"),
             (r"\bstale_shelter_occupied_knowledge\(self\.state,", "stale_shelter_occupied_knowledge(state,"),
             (r"\blog_relation_change\(self\.state,", "log_relation_change(state,"),
+            (r"\bcreate_corpse\(self\.state,", "create_corpse(state,"),
         ],
         expected_mismatches=[],
         mismatch_note="",
@@ -884,10 +877,8 @@ BATCH_B8 = [
     MethodPair(
         "_damage_carried_valuables", "damage_carried_valuables", "combat/loot.py",
         rules=[
+            (r"\bself\.state\.", "state."),
             (r"\bself\.state\b", "state"),
-            (r"\bself\.state\.rng\b", "state.rng"),
-            (r"\bself\.state\.items\b", "state.items"),
-            (r"\bself\.state\.rng\.random\(\)", "state.rng.random()"),
         ],
         expected_mismatches=[],
         mismatch_note="",
@@ -895,8 +886,8 @@ BATCH_B8 = [
     MethodPair(
         "_sync_items_from_npc", "sync_items_from_npc", "world/item.py",
         rules=[
+            (r"\bself\.state\.", "state."),
             (r"\bself\.state\b", "state"),
-            (r"\bself\.state\.items\b", "state.items"),
         ],
         expected_mismatches=[],
         mismatch_note="",
@@ -1323,8 +1314,14 @@ def normalize(text):
     for s in raw_lines:
         if s.startswith("from ") and " import " in s:
             continue
-        if "  #" in s:
-            s = s[:s.index("  #")].rstrip()
+        # Удалить строки, которые являются полными комментариями
+        if s.lstrip().startswith("#"):
+            continue
+        # Удалить inline-комментарии
+        if "#" in s:
+            s = s[:s.index("#")].rstrip()
+        if not s:
+            continue
         cleaned.append(s)
     return cleaned
 

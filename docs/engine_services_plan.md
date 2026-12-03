@@ -1210,6 +1210,30 @@ test_ui.py
 
 ---
 
+## 6.1 Батч 8 — фактический состав (3.9-B8)
+
+**Дата фиксации:** da1cf9c (B8_PRE_COMMIT)
+**Fork критерий:** методы `_execute_battles`, `_apply_battle_result`, `_damage_carried_valuables`, `_sync_items_from_npc` вынесены из SimulationEngine в доменные модули.
+**Статус:** ВЫПОЛНЕНО — аудит пройден (4/4 pairs, 0 failures, все 5 гейтов OK)
+
+### Фактический состав (4 метода)
+
+| # | Метод engine | Целевой модуль | Новая сигнатура | Вызывает (self._xxx) |
+|---|-------------|----------------|-----------------|---------------------|
+| 1 | `_execute_battles` | `combat/execution.py::execute_battles` | `execute_battles(state, hour, pending_battles, combat_human_ids, combat_monster_ids)` | `_sync_items_from_npc`, `_apply_battle_result`, `_damage_carried_valuables` |
+| 2 | `_apply_battle_result` | `combat/results.py::apply_battle_result` | `apply_battle_result(state, battle, combat, result, hour, combat_human_ids, combat_monster_ids)` | `_sync_items_from_npc`, `_damage_carried_valuables`, `_combat_human_ids`, `_combat_monster_ids`, emission helpers |
+| 3 | `_damage_carried_valuables` | `combat/loot.py::damage_carried_valuables` | `damage_carried_valuables(state, npc, combat, result)` | (чистый, extern `EquipmentManager.check_value_damage`) |
+| 4 | `_sync_items_from_npc` | `world/item.py::sync_items_from_npc` | `sync_items_from_npc(state, npc)` | (чистый, читает state.items) |
+
+**Замечания:**
+- Батч 8 зафиксирован после переноса методов из engine.py (da1cf9c) → доменные модули.
+- Шаг 0 (создание skeleton модулей) пропущен — модули созданы напрямую.
+- Комментарии ТЗ (§11.7, §7.16, §11.1, §11.8, §15.2, §17) сохранены дословно в новых модулях.
+- Аудит устойчив к комментариям: `normalize()` удаляет строки-комментарии и inline-комментарии, склеивает переносы строк внутри скобок вызовов функций.
+- Сигнатуры `_execute_battles` и `_apply_battle_result` расширены: добавлены `state`, `combat_human_ids`, `combat_monster_ids` как явные параметры (были `self._pending_battles`, `self._combat_*_ids`, `self.state`).
+
+---
+
 ## 7. СВОДКА
 
 ### Статистика
@@ -1232,6 +1256,16 @@ test_ui.py
 
 При корректировке порядка батчей 4↔5 прямых зависимостей вперёд **нет**.
 Все батчи выносят методы, чьи зависимости уже вынесены.
+
+#### Мёртвый код: `_process_artifact_sales` (engine.py:1140)
+
+| Параметр | Значение |
+|----------|----------|
+| Метод | `SimulationEngine._process_artifact_sales(self, hour)` |
+| Строка | 1140–1193 |
+| Вызовы | 0 (мёртвый код, не вызывается из simulate_hour/фаз) |
+| Статус | Зафиксирован после B8, B9/B10 — вынести или удалить |
+| Решение | Удалить из engine.py (нет callers), документировать в B9 |
 
 ### Проверка приёмки
 
