@@ -67,22 +67,10 @@ BATCH_B1 = [
             (r"\bself\.state\.sectors\b", "sectors"),
             (r"\bself\._home_cache\b", "home_cache"),
         ],
-        expected_mismatches=[
-            MismatchEntry(1, "if faction not in home_cache:", "if home_cache is not None and faction in home_cache:"),
-            MismatchEntry(2, "home_cache[faction] = next", "return home_cache[faction]"),
-            MismatchEntry(3, "sectors.values()", "result = next"),
-            MismatchEntry(4, "is_faction_start", "(s.id for s in sectors"),
-            MismatchEntry(5, "None,", "is_faction_start"),
-            MismatchEntry(6, ")", "None,"),
-            MismatchEntry(7, "return home_cache[faction]", ")"),
-            MismatchEntry(8, "<MISSING>", "if home_cache is not None:"),
-            MismatchEntry(9, "<MISSING>", "home_cache[faction] = result"),
-            MismatchEntry(10, "<MISSING>", "return result"),
-        ],
+        expected_mismatches=[],
         mismatch_note=(
-            "home_sector_id: переструктурирован код — если home_cache is not None "
-            "возвращает из кэша, иначе вычисляет next(...) и записывает. "
-            "Старый: if f not in hc: hc[f]=next(...); return hc[f]."
+            "home_sector_id: механический перенос с home_cache обязательным параметром. "
+            "Структура: if f not in hc: hc[f]=next(...); return hc[f]."
         ),
     ),
     MethodPair(
@@ -984,42 +972,10 @@ BATCH_B9 = [
             (r"\bcapture_target\(self\.state, group\)", "capture_target_fn(state, group)"),
             (r"\bgroup_leader\(group, members\)", "group_leader_fn(group, members)"),
         ],
-        expected_mismatches=[
-            MismatchEntry(18, "target = capture_target_fn(state, group)", "target = None"),
-            MismatchEntry(19, "if target is not None:", "if capture_target_fn is not None:"),
-            MismatchEntry(20, "kit_ref = CAPTURE_KIT_REF.get(species_value(target))", "target = capture_target_fn(state, group)"),
-            MismatchEntry(21, "owned = any(item.properties.get(\"target_species\") == species_value(target)for npc in members for item_id in npc.inventoryif (item := state.items.get(item_id)) is not Noneand item.type is ItemType.CAPTURE_KIT and item.condition > 0)", "if target is not None:"),
-            MismatchEntry(22, "if kit_ref and not owned and stock.get(kit_ref, 0) > 0:", "kit_ref = CAPTURE_KIT_REF.get(species_value(target))"),
-            MismatchEntry(23, "price = _trade_price(state, catalog, kit_ref)", "owned = any(item.properties.get(\"target_species\") == species_value(target)for npc in members for item_id in npc.inventoryif (item := state.items.get(item_id)) is not Noneand item.type is ItemType.CAPTURE_KIT and item.condition > 0)"),
-            MismatchEntry(24, "if spent + price <= leader_money:", "if kit_ref and not owned and stock.get(kit_ref, 0) > 0:"),
-            MismatchEntry(25, "spent += price", "price = _trade_price(state, catalog, kit_ref)"),
-            MismatchEntry(26, "plan.append((kit_ref, 1))", "if spent + price <= leader_money:"),
-            MismatchEntry(27, "leader = group_leader_fn(group, members)", "spent += price"),
-            MismatchEntry(28, "weapon = state.items.get(leader.equipped_weapon_id)", "plan.append((kit_ref, 1))"),
-            MismatchEntry(29, "ammo_ref = weapon.properties.get(\"ammo_type\") if weapon else None", "leader = group_leader_fn(group, members)"),
-            MismatchEntry(30, "if ammo_ref:", "weapon = state.items.get(leader.equipped_weapon_id)"),
-            MismatchEntry(31, "total_ammo = sum(state.items[item_id].quantityfor npc in members for item_id in npc.inventoryif item_id in state.itemsand state.items[item_id].type is ItemType.AMMO)", "ammo_ref = weapon.properties.get(\"ammo_type\") if weapon else None"),
-            MismatchEntry(32, "if total_ammo < 6 and stock.get(ammo_ref, 0) >= 12:", "if ammo_ref:"),
-            MismatchEntry(33, "price = _trade_price(state, catalog, ammo_ref, 12)", "total_ammo = sum(state.items[item_id].quantityfor npc in members for item_id in npc.inventoryif item_id in state.itemsand state.items[item_id].type is ItemType.AMMO)"),
-            MismatchEntry(34, "if spent + price <= leader_money:", "if total_ammo < 6 and stock.get(ammo_ref, 0) >= 12:"),
-            MismatchEntry(35, "spent += price", "price = _trade_price(state, catalog, ammo_ref, 12)"),
-            MismatchEntry(36, "plan.append((ammo_ref, 12))", "if spent + price <= leader_money:"),
-            MismatchEntry(37, "if not plan:", "spent += price"),
-            MismatchEntry(38, "for kit_type, default_ref in PROACTIVE_KITS:", "plan.append((ammo_ref, 12))"),
-            MismatchEntry(39, "owned_any = any(state.items[item_id].type is kit_type and state.items[item_id].condition > 0for npc in members for item_id in npc.inventoryif item_id in state.items)", "if not plan:"),
-            MismatchEntry(40, "if owned_any or stock.get(default_ref, 0) <= 0:", "for kit_type, default_ref in PROACTIVE_KITS:"),
-            MismatchEntry(41, "continue", "owned_any = any(state.items[item_id].type is kit_type and state.items[item_id].condition > 0for npc in members for item_id in npc.inventoryif item_id in state.items)"),
-            MismatchEntry(42, "price = _trade_price(state, catalog, default_ref)", "if owned_any or stock.get(default_ref, 0) <= 0:"),
-            MismatchEntry(43, "if spent + price <= leader_money:", "continue"),
-            MismatchEntry(44, "spent += price", "price = _trade_price(state, catalog, default_ref)"),
-            MismatchEntry(45, "plan.append((default_ref, 1))", "if spent + price <= leader_money:"),
-            MismatchEntry(46, "return plan", "spent += price"),
-            MismatchEntry(47, "<MISSING>", "plan.append((default_ref, 1))"),
-            MismatchEntry(48, "<MISSING>", "return plan"),
-        ],
+        expected_mismatches=[],
         mismatch_note=(
-            "_purchase_plan: new добавляет 2 строки перед capture (target=None, guard), "
-            "всего 31 строка сдвинута (18-48). После 48-го индекса old и new полностью совпадают."
+            "_purchase_plan: после B9.4 guard 'if capture_target_fn is not None:' убран, "
+            "OLD и NEW тела идентичны после применения rules."
         ),
     ),
     MethodPair(
@@ -1435,25 +1391,29 @@ def audit_b9():
     print("Pre-batch commit: " + B9_PRE_COMMIT)
     print("=" * 70)
 
-    # CONFIG VALIDATION: reject "<MISSING>" in expected_new across all BATCH_*
+    # CONFIG VALIDATION: reject "<MISSING>" in expected_trans OR expected_new across ALL BATCH_*
     all_batches = [BATCH_B1, BATCH_B2, BATCH_B2_1, BATCH_B3, BATCH_B4,
                    BATCH_B5, BATCH_B6, BATCH_B7, BATCH_B8, BATCH_B9]
     config_failures = []
     for bidx, batch in enumerate(all_batches):
         for entry in batch:
             for mm in entry.expected_mismatches:
-                if mm.expected_new == "<MISSING>":
+                if mm.expected_trans == "<MISSING>" or mm.expected_new == "<MISSING>":
+                    side = []
+                    if mm.expected_trans == "<MISSING>": side.append("TRANS")
+                    if mm.expected_new == "<MISSING>": side.append("NEW")
                     config_failures.append(
-                        f"BATCH_{bidx}: MismatchEntry({mm.operator_index}, ... , '<MISSING>') "
-                        f"in pair {entry.old_name} -> {entry.new_name}"
+                        f"BATCH_{bidx}: MismatchEntry({mm.operator_index}, {', '.join(side)}='<MISSING>') "
+                        f"in pair '{entry.old_name}' -> '{entry.new_name}'"
                     )
     if config_failures:
-        print("CONFIG FAIL: '<MISSING>' found in expected_new of MismatchEntry:")
+        print("CONFIG FAIL: '<MISSING>' found in expected_trans or expected_new of MismatchEntry:")
         for cf in config_failures:
             print("  " + cf)
-        print("ABORTING: '<MISSING>' is forbidden in MismatchEntry.expected_new")
+        print("ABORTING: '<MISSING>' is forbidden in MismatchEntry.expected_trans and expected_new")
+        print("All 28 occurrences must be eliminated — restore mechanical equivalence.")
         return 1
-    print("  CONFIG: no '<MISSING>' in expected_new — OK")
+    print("  CONFIG: no '<MISSING>' in expected_trans or expected_new — OK")
 
     # ADDITIONAL CHECK: _known_anomaly_sectors — method removed, no calls, inline kb-lookup
     print("")

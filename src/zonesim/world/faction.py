@@ -18,24 +18,19 @@ def group_faction(group, state) -> str | None:
 def home_sector_id(
     sectors: dict[int, Any],
     faction: str,
-    home_cache: dict[str, int | None] | None = None,
+    home_cache: dict[str, int | None],
 ) -> int | None:
     """Домашняя база фракции (§6.2).
 
-    Если передан home_cache — используется для кэширования результатов.
+    home_cache — обязательный параметр для кэширования результатов.
     """
-    if home_cache is not None and faction in home_cache:
-        return home_cache[faction]
-
-    result = next(
-        (s.id for s in sectors.values()
-         if s.is_faction_start and s.controller_faction == faction),
-        None,
-    )
-
-    if home_cache is not None:
-        home_cache[faction] = result
-    return result
+    if faction not in home_cache:
+        home_cache[faction] = next(
+            (s.id for s in sectors.values()
+             if s.is_faction_start and s.controller_faction == faction),
+            None,
+        )
+    return home_cache[faction]
 
 
 def distance_to_border(

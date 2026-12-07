@@ -394,7 +394,7 @@ PROACTIVE_KITS = (
 
 def purchase_plan(state, catalog, group: HumanGroup, members: list[HumanNPC],
                   stock: dict[str, int], capture_target_fn,
-                  leader_money: float = 0.0, group_leader_fn=None) -> list[tuple[str, int]]:
+                  leader_money, group_leader_fn) -> list[tuple[str, int]]:
     """Приоритетный список покупок группы у торговца. (§16)"""
     from zonesim.economy.pricing import trade_price as _trade_price
     plan: list[tuple[str, int]] = []

@@ -133,8 +133,7 @@ class TestRestTrade:
         process_rest_trade(
             engine.state, engine.catalog, engine.state.time.hour, [group],
             purchase_plan_fn=lambda s, c, g, m, stk, lm: purchase_plan(
-                s, c, g, m, stk, capture_target, lm,
-                group_leader_fn=group_leader,
+                s, c, g, m, stk, capture_target, lm, group_leader,
             ),
             rest_heal_fn=rest_heal,
             sell_loot_fn=sell_loot,
@@ -164,8 +163,7 @@ class TestRestTrade:
         process_rest_trade(
             engine.state, engine.catalog, engine.state.time.hour, [],
             purchase_plan_fn=lambda s, c, g, m, stk, lm: purchase_plan(
-                s, c, g, m, stk, capture_target, lm,
-                group_leader_fn=group_leader,
+                s, c, g, m, stk, capture_target, lm, group_leader,
             ),
             rest_heal_fn=rest_heal,
             sell_loot_fn=sell_loot,
