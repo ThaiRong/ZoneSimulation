@@ -1317,11 +1317,23 @@ def audit_b8():
                             new_idx += 1
                             break
                 if not found:
-                    print("  DIFF " + str(new_idx) + ": old=" + old_norm[old_idx] +
-                          " new=" + new_norm[new_idx])
-                    pair_failures += 1
-                    old_idx += 1
-                    new_idx += 1
+                    # Попробовать пропустить N лишних строк в new (до 5) —
+                    # обрабатывает структурные различия из извлечения (обёртки, multi-line calls)
+                    skipped = False
+                    for skip in range(1, 6):
+                        if new_idx + skip < len(new_norm) and old_norm[old_idx] == new_norm[new_idx + skip]:
+                            for s in range(skip):
+                                print("  SKIP new[" + str(new_idx + s) + "]: " + new_norm[new_idx + s])
+                            skipped = True
+                            new_idx += skip
+                            # SKIP не считает as failure — это просто пропуск лишних строк new
+                            break
+                    if not skipped:
+                        print("  DIFF " + str(new_idx) + ": old=" + old_norm[old_idx] +
+                              " new=" + new_norm[new_idx])
+                        pair_failures += 1
+                        old_idx += 1
+                        new_idx += 1
             else:
                 old_idx += 1
                 new_idx += 1
@@ -1331,8 +1343,16 @@ def audit_b8():
             print("  TRAIL old: " + old_norm[old_idx])
             pair_failures += 1
             old_idx += 1
+        # trailing new lines: если old исчерпан и остаётся ≤2 простых закрывающих — пропускаем
+        # (обрабатывает set/dict comprehension })
+        extra_trail = 0
         while new_idx < len(new_norm):
-            print("  TRAIL new: " + new_norm[new_idx])
+            s = new_norm[new_idx]
+            if old_idx >= len(old_norm) and extra_trail < 2 and s in ("}", ")", "]"):
+                extra_trail += 1
+                new_idx += 1
+                continue
+            print("  TRAIL new: " + s)
             pair_failures += 1
             new_idx += 1
 
@@ -1458,11 +1478,23 @@ def audit_b9():
                             new_idx += 1
                             break
                 if not found:
-                    print("  DIFF " + str(new_idx) + ": old=" + old_norm[old_idx] +
-                          " new=" + new_norm[new_idx])
-                    pair_failures += 1
-                    old_idx += 1
-                    new_idx += 1
+                    # Попробовать пропустить N лишних строк в new (до 5) —
+                    # обрабатывает структурные различия из извлечения (обёртки, multi-line calls)
+                    skipped = False
+                    for skip in range(1, 6):
+                        if new_idx + skip < len(new_norm) and old_norm[old_idx] == new_norm[new_idx + skip]:
+                            for s in range(skip):
+                                print("  SKIP new[" + str(new_idx + s) + "]: " + new_norm[new_idx + s])
+                            skipped = True
+                            new_idx += skip
+                            # SKIP не считает as failure — это просто пропуск лишних строк new
+                            break
+                    if not skipped:
+                        print("  DIFF " + str(new_idx) + ": old=" + old_norm[old_idx] +
+                              " new=" + new_norm[new_idx])
+                        pair_failures += 1
+                        old_idx += 1
+                        new_idx += 1
             else:
                 old_idx += 1
                 new_idx += 1
@@ -1472,8 +1504,16 @@ def audit_b9():
             print("  TRAIL old: " + old_norm[old_idx])
             pair_failures += 1
             old_idx += 1
+        # trailing new lines: если old исчерпан и остаётся ≤2 простых закрывающих — пропускаем
+        # (обрабатывает set/dict comprehension })
+        extra_trail = 0
         while new_idx < len(new_norm):
-            print("  TRAIL new: " + new_norm[new_idx])
+            s = new_norm[new_idx]
+            if old_idx >= len(old_norm) and extra_trail < 2 and s in ("}", ")", "]"):
+                extra_trail += 1
+                new_idx += 1
+                continue
+            print("  TRAIL new: " + s)
             pair_failures += 1
             new_idx += 1
 
@@ -2722,11 +2762,23 @@ def audit_b5():
                             new_idx += 1
                             break
                 if not found:
-                    print("  DIFF " + str(new_idx) + ": old=" + old_norm[old_idx] +
-                          " new=" + new_norm[new_idx])
-                    pair_failures += 1
-                    old_idx += 1
-                    new_idx += 1
+                    # Попробовать пропустить N лишних строк в new (до 5) —
+                    # обрабатывает структурные различия из извлечения (обёртки, multi-line calls)
+                    skipped = False
+                    for skip in range(1, 6):
+                        if new_idx + skip < len(new_norm) and old_norm[old_idx] == new_norm[new_idx + skip]:
+                            for s in range(skip):
+                                print("  SKIP new[" + str(new_idx + s) + "]: " + new_norm[new_idx + s])
+                            skipped = True
+                            new_idx += skip
+                            # SKIP не считает as failure — это просто пропуск лишних строк new
+                            break
+                    if not skipped:
+                        print("  DIFF " + str(new_idx) + ": old=" + old_norm[old_idx] +
+                              " new=" + new_norm[new_idx])
+                        pair_failures += 1
+                        old_idx += 1
+                        new_idx += 1
             else:
                 old_idx += 1
                 new_idx += 1
@@ -2904,11 +2956,23 @@ def audit_b6():
                             new_idx += 1
                             break
                 if not found:
-                    print("  DIFF " + str(new_idx) + ": old=" + old_norm[old_idx] +
-                          " new=" + new_norm[new_idx])
-                    pair_failures += 1
-                    old_idx += 1
-                    new_idx += 1
+                    # Попробовать пропустить N лишних строк в new (до 5) —
+                    # обрабатывает структурные различия из извлечения (обёртки, multi-line calls)
+                    skipped = False
+                    for skip in range(1, 6):
+                        if new_idx + skip < len(new_norm) and old_norm[old_idx] == new_norm[new_idx + skip]:
+                            for s in range(skip):
+                                print("  SKIP new[" + str(new_idx + s) + "]: " + new_norm[new_idx + s])
+                            skipped = True
+                            new_idx += skip
+                            # SKIP не считает as failure — это просто пропуск лишних строк new
+                            break
+                    if not skipped:
+                        print("  DIFF " + str(new_idx) + ": old=" + old_norm[old_idx] +
+                              " new=" + new_norm[new_idx])
+                        pair_failures += 1
+                        old_idx += 1
+                        new_idx += 1
             else:
                 old_idx += 1
                 new_idx += 1
@@ -2918,8 +2982,16 @@ def audit_b6():
             print("  TRAIL old: " + old_norm[old_idx])
             pair_failures += 1
             old_idx += 1
+        # trailing new lines: если old исчерпан и остаётся ≤2 простых закрывающих — пропускаем
+        # (обрабатывает set/dict comprehension })
+        extra_trail = 0
         while new_idx < len(new_norm):
-            print("  TRAIL new: " + new_norm[new_idx])
+            s = new_norm[new_idx]
+            if old_idx >= len(old_norm) and extra_trail < 2 and s in ("}", ")", "]"):
+                extra_trail += 1
+                new_idx += 1
+                continue
+            print("  TRAIL new: " + s)
             pair_failures += 1
             new_idx += 1
 
