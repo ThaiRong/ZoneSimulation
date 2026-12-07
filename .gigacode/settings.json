@@ -49,7 +49,8 @@
       "Bash(py *)",
       "Bash($env:pythonioencoding=\"utf-8\")",
       "Bash(tee-object *)",
-      "Bash(echo *)"
+      "Bash(echo *)",
+      "Bash(out-file *)"
     ]
   },
   "$version": 3

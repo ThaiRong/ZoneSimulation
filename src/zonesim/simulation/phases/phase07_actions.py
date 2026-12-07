@@ -76,8 +76,7 @@ def run_phase7_actions(ctx: SimulationContext) -> None:
     process_rest_trade(
         state, engine.catalog, hour, resting_groups,
         purchase_plan_fn=lambda s, c, g, m, stk, lm: purchase_plan(
-            s, c, g, m, stk, lm,
-            capture_target_fn=capture_target,
+            s, c, g, m, stk, capture_target, lm,
             group_leader_fn=group_leader,
         ),
         rest_heal_fn=rest_heal,

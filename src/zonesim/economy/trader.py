@@ -393,8 +393,8 @@ PROACTIVE_KITS = (
 
 
 def purchase_plan(state, catalog, group: HumanGroup, members: list[HumanNPC],
-                  stock: dict[str, int], leader_money: float = 0.0,
-                  capture_target_fn=None, group_leader_fn=None) -> list[tuple[str, int]]:
+                  stock: dict[str, int], capture_target_fn,
+                  leader_money: float = 0.0, group_leader_fn=None) -> list[tuple[str, int]]:
     """Приоритетный список покупок группы у торговца. (§16)"""
     from zonesim.economy.pricing import trade_price as _trade_price
     plan: list[tuple[str, int]] = []
@@ -430,10 +430,7 @@ def purchase_plan(state, catalog, group: HumanGroup, members: list[HumanNPC],
             if spent + price <= leader_money:
                 spent += price
                 plan.append((kit_ref, 1))
-    target = None
-    _injected_marker = 12345
-    if capture_target_fn is not None:
-        target = capture_target_fn(state, group)
+    target = capture_target_fn(state, group)
     if target is not None:
         kit_ref = CAPTURE_KIT_REF.get(species_value(target))
         owned = any(

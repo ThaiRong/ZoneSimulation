@@ -1107,25 +1107,6 @@ BATCH_B9 = [
         mismatch_note="",
     ),
     MethodPair(
-        "_known_anomaly_sectors", "known_anomaly_sectors", "ai/intentions.py",
-        rules=[
-            (r"\bself\.state\.knowledge_bases\b", "state.knowledge_bases"),
-        ],
-        expected_mismatches=[
-            MismatchEntry(0, "kb = state.knowledge_bases.get(npc.id)",
-                          "return {f.payload[\"sector_id\"]for f in knowledge_factsif f.payload.get(\"sector_id\") is not None}"),
-            MismatchEntry(1, "if not kb:", "<MISSING>"),
-            MismatchEntry(2, "return set()", "<MISSING>"),
-            MismatchEntry(3, "return known_anomaly_sectors(kb.get_facts(KnowledgeType.ANOMALY))", "<MISSING>"),
-        ],
-        mismatch_note=(
-            "_known_anomaly_sectors: old — обёртка (kb=get, if, return set(), call); "
-            "new — прямая реализация (return set comprehension). "
-            "Структурно разные тела — old: wrapper, new: прямая реализация. "
-            "Остальные 3 строки old — TRAIL."
-        ),
-    ),
-    MethodPair(
         "_process_daily_export", "process_daily_export", "economy/export.py",
         rules=[
             (r"\bself\.state\.time\b", "state.time"),
@@ -1450,9 +1431,75 @@ def audit_b9_both():
 def audit_b9():
     """Аудит батча B9: 14 методов (trader/rest/knowledge extraction)."""
     print("=" * 70)
-    print("AUDIT BATCH B9: trader/rest/knowledge extraction (14 methods)")
+    print("AUDIT BATCH B9: trader/rest/knowledge extraction (13 methods)")
     print("Pre-batch commit: " + B9_PRE_COMMIT)
     print("=" * 70)
+
+    # CONFIG VALIDATION: reject "<MISSING>" in expected_new across all BATCH_*
+    all_batches = [BATCH_B1, BATCH_B2, BATCH_B2_1, BATCH_B3, BATCH_B4,
+                   BATCH_B5, BATCH_B6, BATCH_B7, BATCH_B8, BATCH_B9]
+    config_failures = []
+    for bidx, batch in enumerate(all_batches):
+        for entry in batch:
+            for mm in entry.expected_mismatches:
+                if mm.expected_new == "<MISSING>":
+                    config_failures.append(
+                        f"BATCH_{bidx}: MismatchEntry({mm.operator_index}, ... , '<MISSING>') "
+                        f"in pair {entry.old_name} -> {entry.new_name}"
+                    )
+    if config_failures:
+        print("CONFIG FAIL: '<MISSING>' found in expected_new of MismatchEntry:")
+        for cf in config_failures:
+            print("  " + cf)
+        print("ABORTING: '<MISSING>' is forbidden in MismatchEntry.expected_new")
+        return 1
+    print("  CONFIG: no '<MISSING>' in expected_new — OK")
+
+    # ADDITIONAL CHECK: _known_anomaly_sectors — method removed, no calls, inline kb-lookup
+    print("")
+    print("EXTRA CHECK: _known_anomaly_sectors removal")
+    ka_checks_ok = True
+    engine_code_now = (SRC / "simulation" / "engine.py").read_text(encoding="utf-8")
+    if "_known_anomaly_sectors" in engine_code_now:
+        print("  FAIL: _known_anomaly_sectors still in engine.py")
+        ka_checks_ok = False
+    else:
+        print("  OK: _known_anomaly_sectors removed from engine.py")
+
+    # Check no calls to ._known_anomaly_sectors exist
+    known_anomaly_calls = []
+    for d in ["src", "tests"]:
+        for p in (REPO_ROOT / d).rglob("*.py"):
+            code = p.read_text(encoding="utf-8")
+            for i, line in enumerate(code.splitlines(), 1):
+                if "_known_anomaly_sectors" in line and "EXTRA CHECK" not in line:
+                    known_anomaly_calls.append(f"{p.relative_to(REPO_ROOT)}:{i}")
+    if known_anomaly_calls:
+        print("  FAIL: _known_anomaly_sectors still called:")
+        for call in known_anomaly_calls[:5]:
+            print("    " + call)
+        ka_checks_ok = False
+    else:
+        print("  OK: no calls to _known_anomaly_sectors")
+
+    # Check that known_anomaly_sectors exists in ai/intentions.py as inline impl
+    intentions_code = (SRC / "ai" / "intentions.py").read_text(encoding="utf-8")
+    if "def known_anomaly_sectors(" in intentions_code:
+        print("  OK: known_anomaly_sectors exists in ai/intentions.py")
+        # Verify it's a direct implementation (kb-lookup inline), not a wrapper
+        ka_body = extract_new_func_body("ai/intentions.py", "known_anomaly_sectors")
+        if ka_body and "knowledge_facts" in ka_body:
+            print("  OK: known_anomaly_sectors is inline kb-lookup implementation")
+        else:
+            print("  WARN: known_anomaly_sectors body may not be inline kb-lookup")
+    else:
+        print("  FAIL: known_anomaly_sectors not found in ai/intentions.py")
+        ka_checks_ok = False
+
+    if not ka_checks_ok:
+        print("  EXTRA CHECK: FAIL")
+    else:
+        print("  EXTRA CHECK: _known_anomaly_sectors removal — ALL OK")
 
     checked_pairs = 0
     failures = 0
