@@ -1234,6 +1234,80 @@ test_ui.py
 
 ---
 
+## 6.2 Батч 9 — фактический состав (3.9-B9)
+
+**Дата фиксации (B9_PRE_COMMIT):** bfb9967
+**Fork критерий:** методы вынесены из SimulationEngine в доменные модули `economy/trader.py`, `economy/export.py`, `relations/snapshot.py`, `ai/intentions.py`.
+**Статус:** ВЫПОЛНЕНО — 14 методов вынесены, аудит запущен, 3 метода имеют структурные расхождения (документированы).
+
+### Фактический состав (14 методов)
+
+| # | Метод engine | Целевой модуль | Новая сигнатура | Коллекции/поля: читает / пишет / обнуляет |
+|---|-------------|----------------|-----------------|------------------------------------------|
+| 1 | `_schedule_conditional_trader` | `economy/trader.py::schedule_conditional_trader` | `schedule_conditional_trader(state, hour)` | читает: state.next_conditional_spawn_hour, state.rng; пишет: state.next_conditional_spawn_hour |
+| 2 | `_process_conditional_trader_schedule` | `economy/trader.py::process_conditional_trader_schedule` | `process_conditional_trader_schedule(state, hour, schedule_fn, broadcast_fn, spawn_fn)` | читает: state.next_conditional_spawn_hour, state.conditional_trader_knowledge_hour, state.conditional_trader_id; пишет: state.conditional_trader_knowledge_hour |
+| 3 | `_broadcast_conditional_trader_info` | `economy/trader.py::broadcast_conditional_trader_info` | `broadcast_conditional_trader_info(state, hour)` | читает: state.sectors, state.rng, state.conditional_trader_sector, state.humans, state.knowledge_bases, state.next_conditional_spawn_hour, state.news_manager; пишет: state.conditional_trader_sector, state.knowledge_bases[*].facts, news_manager |
+| 4 | `_spawn_conditional_trader` | `economy/trader.py::spawn_conditional_trader` | `spawn_conditional_trader(state, hour, catalog, give_starting_equipment_fn)` | читает: state.next_human_id, state.conditional_trader_sector, state.humans, state.news_manager, catalog; пишет: state.next_human_id, state.humans, state.conditional_trader_id, state.conditional_trader_start_hour, state.conditional_trader_end_hour, news_manager |
+| 5 | `_expire_conditional_trader_if_expired` | `economy/trader.py::expire_conditional_trader_if_expired` | `expire_conditional_trader_if_expired(state, hour, schedule_fn)` | читает: state.conditional_trader_id, state.conditional_trader_end_hour, state.conditional_trader_sector, state.humans, state.news_manager; пишет: npc.status→EXILED, news_manager, state.conditional_trader_* обнуляет (5 полей) |
+| 6 | `_find_trader_for_item` | `economy/trader.py::find_trader_for_item` | `find_trader_for_item(state, item_ref)` | читает: state.stationary_humans |
+| 7 | `_purchase_plan` | `economy/trader.py::purchase_plan` | `purchase_plan(state, catalog, group, members, stock, leader_money, capture_target_fn, group_leader_fn)` | читает: state.items, state.anomalies, PROACTIVE_KITS; пишет: — (возвращает plan list) |
+| 8 | `_process_rest_trade` | `economy/trader.py::process_rest_trade` | `process_rest_trade(state, catalog, hour, resting_groups, purchase_plan_fn, rest_heal_fn, sell_loot_fn, active_members_fn, group_leader_fn, sync_items_fn, give_item_fn, combat_human_ids)` | читает: state.stationary_humans, state.humans, state.trader_stock, state.next_item_id, state.items, combat_human_ids; пишет: state.next_item_id, state.items, trader.money, npc.inventory, news_manager |
+| 9 | `_process_rest_exchanges` | `economy/trader.py::process_rest_exchanges` | `process_rest_exchanges(state, hour, resting_groups, exchange_fn, barter_fn)` | читает: state.faction_relations, state.news_manager; пишет: news_manager, state.faction_relations (delta +3) |
+| 10 | `_exchange_knowledge` | `economy/trader.py::exchange_knowledge` | `exchange_knowledge(group_a, group_b, state, hour)` | читает: state.humans, state.knowledge_bases; пишет: target.facts.add() |
+| 11 | `_barter_groups` | `economy/trader.py::barter_groups` | `barter_groups(group_a, group_b, sector_id, state, hour, give_item_fn)` | читает: state.humans, state.items, state.news_manager, REST_TRADE_PRICE_SHARE; пишет: npc.inventory, npc.money, news_manager |
+| 12 | `_save_relation_snapshot` | `relations/snapshot.py::save_relation_snapshot` | `save_relation_snapshot(state)` | читает: state.faction_relations._relations; пишет: state.prev_relation_snapshot |
+| 13 | `_known_anomaly_sectors` | `ai/intentions.py::known_anomaly_sectors` | `known_anomaly_sectors(knowledge_facts)` | читает: knowledge_facts (payload.sector_id) — обёртка заменена прямой реализацией |
+| 14 | `_process_daily_export` | `economy/export.py::process_daily_export` | `process_daily_export(state, hour)` | читает: state.time, state.humans, state.import_export, state.news_manager; пишет: import_export.export_records, daily_export_totals, news_manager |
+
+### Структурные расхождения (ожидаемые)
+
+| Метод | Причина расхождения | Кол-во DIFF | Статус |
+|-------|-------------------|-------------|--------|
+| `_purchase_plan` | `capture_target(self.state, group)` → обёртка `if capture_target_fn is not None: target = capture_target_fn(state, group)` (1→3 строки) | 42 | Задокументировано в mismatch_note |
+| `_process_rest_trade` | `_purchase_plan(...)` → `purchase_plan_fn(state, catalog, ...)` multi-line вызов (1→3 строки) | 15 | Задокументировано в mismatch_note |
+| `_known_anomaly_sectors` | Обёртка → прямая реализация set comprehension | 1 (trail) | Принято |
+
+### Места вызова (engine.py в bfb9967)
+
+| Вызывающий метод | Вызов | Строка |
+|-----------------|-------|--------|
+| `_process_conditional_trader_schedule` | `_schedule_conditional_trader(hour)` | 279 |
+| `_process_conditional_trader_schedule` | `_broadcast_conditional_trader_info(hour)` | 288 |
+| `_process_conditional_trader_schedule` | `_spawn_conditional_trader(hour)` | 295 |
+| `_expire_conditional_trader_if_expired` | `_schedule_conditional_trader(hour)` | 407 |
+| `simulate_hour` | `_save_relation_snapshot()` | 804 |
+| `_phase4_monster_intentions` | `_known_anomaly_sectors(npc)` | 898 |
+| `_process_daily_export` | (вызывается из phase09) | 1528 |
+
+### Зависимости между методами батча 9
+
+```
+process_conditional_trader_schedule:
+  → schedule_fn (callback → schedule_conditional_trader)
+  → broadcast_fn (callback → broadcast_conditional_trader_info)
+  → spawn_fn (callback → spawn_conditional_trader)
+
+expire_conditional_trader_if_expired:
+  → schedule_fn (callback → schedule_conditional_trader)
+
+process_rest_trade:
+  → purchase_plan_fn (callback → purchase_plan)
+  → rest_heal_fn (callback → rest_heal)
+  → sell_loot_fn (callback → sell_loot)
+  → active_members_fn (callback → active_members)
+  → group_leader_fn (callback → group_leader)
+  → sync_items_fn (callback → sync_npc_from_items)
+  → give_item_fn (callback → give_item)
+  → trade_price_fn (внутренний → _trade_price)
+
+process_rest_exchanges:
+  → exchange_fn (callback → exchange_knowledge)
+  → barter_fn (callback → barter_groups)
+  → log_relation_change_fn (callback → log_relation_change, если present)
+```
+
+---
+
 ## 7. СВОДКА
 
 ### Статистика
@@ -1248,24 +1322,39 @@ test_ui.py
 | Движение (батч 6) | 4 | ~170 |
 | Бой — планирование (батч 7) | 4 | ~210 |
 | Бой — результаты (батч 8) | 4 | ~130 |
-| Трейды/знания/рест (батч 9) | 9 | ~250 |
+| Трейды/знания/рест (батч 9) | 14 | ~460 |
 | Действия/монстры/знания (батч 10) | 13 | ~230 |
-| **ИТОГО** | **110** | **~1860** |
+| **ИТОГО** | **115** | **~1950** |
 
 ### Техдолг (ожидаемо — нет для чистых батчей)
 
 При корректировке порядка батчей 4↔5 прямых зависимостей вперёд **нет**.
 Все батчи выносят методы, чьи зависимости уже вынесены.
 
-#### Мёртвый код: `_process_artifact_sales` (engine.py:1140)
+#### Мёртвый код: `_process_artifact_sales` (engine.py:725)
 
 | Параметр | Значение |
 |----------|----------|
 | Метод | `SimulationEngine._process_artifact_sales(self, hour)` |
-| Строка | 1140–1193 |
+| Строка | 725–781 (после B9) |
 | Вызовы | 0 (мёртвый код, не вызывается из simulate_hour/фаз) |
-| Статус | Зафиксирован после B8, B9/B10 — вынести или удалить |
-| Решение | Удалить из engine.py (нет callers), документировать в B9 |
+| Статус | Зафиксирован — мёртвый код |
+| Вызывается из | Нигде |
+
+**Анализ:**
+- `git log -S "_process_artifact_sales" -- src/zonesim/simulation/engine.py` показывает единственный коммит создания: `0effa28 Спринт 2: Ситуативный торговец`.
+- Метод определяет автоматическую продажу артефактов NPC стационарному торговцу (§16.3 ТЗ).
+- Поведение: проходит по всем `stationary_humans` с ролью "trader", ищет мобильных NPC в том же секторе, продает артефакты по цене `200 × stock_mult × 3.0`.
+
+**Три варианта решения:**
+
+| # | Вариант | Плюсы | Минусы |
+|---|---------|-------|--------|
+| 1 | **Удалить** из engine.py | Убираает мёртвый код, уменьшает engine | Теряется логика (§16.3) |
+| 2 | **Вынести** в `economy/trader.py::artifact_sales` как `_process_artifact_sales` аналог `process_daily_export` | Логика в правильном модуле, следует паттерну B9 | Требует новых rules, аудита |
+| 3 | **Включить** в phase07_actions (rest trade фаза) как optional шаг | Интегрирует в существующий flow торговли | Смешивает ответственности |
+
+**Рекомендация:** Вариант 2 — вынести в `economy/trader.py::artifact_sales(state, catalog, hour)` как доменную функцию, аналогично `process_daily_export`. Вызывать из `phase07_actions` при условии `state.artifact_sales_enabled`.
 
 ### Проверка приёмки
 

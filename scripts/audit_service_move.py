@@ -426,8 +426,7 @@ KNOWN_DUP_EXCEPTIONS = {
         "not a service method"
     ),
     "known_anomaly_sectors": (
-        "not extracted in B2_1: will be handled in a dedicated batch "
-        "(depends on knowledge base state)"
+        "extracted in B9 → ai/intentions.py; duplicate gate no longer needed"
     ),
 }
 
@@ -895,6 +894,228 @@ BATCH_B8 = [
 ]
 
 # ============================================================
+# BATCH B9: trader/rest/knowledge extraction (3.9-B9)
+# ============================================================
+B9_PRE_COMMIT = "bfb9967"
+
+BATCH_B9 = [
+    MethodPair(
+        "_schedule_conditional_trader", "schedule_conditional_trader", "economy/trader.py",
+        rules=[
+            (r"\bself\.state\.next_conditional_spawn_hour\b", "state.next_conditional_spawn_hour"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_process_conditional_trader_schedule", "process_conditional_trader_schedule", "economy/trader.py",
+        rules=[
+            (r"\bself\.state\.next_conditional_spawn_hour\b", "state.next_conditional_spawn_hour"),
+            (r"\bself\.state\.conditional_trader_knowledge_hour\b", "state.conditional_trader_knowledge_hour"),
+            (r"\bself\.state\.conditional_trader_id\b", "state.conditional_trader_id"),
+            (r"\bself\._schedule_conditional_trader\(hour\)", "schedule_fn(state, hour)"),
+            (r"\bself\._broadcast_conditional_trader_info\(hour\)", "broadcast_fn(state, hour)"),
+            (r"\bself\._spawn_conditional_trader\(hour\)", "spawn_fn(state, hour)"),
+            (r"^\s*state = self\.state\n", ""),
+        ],
+        expected_mismatches=[],
+        mismatch_note="process_conditional_trader_schedule: state=self.state убрана, callback-сигнатуры _Y(hour)→fn(state,hour)",
+    ),
+    MethodPair(
+        "_broadcast_conditional_trader_info", "broadcast_conditional_trader_info", "economy/trader.py",
+        rules=[
+            (r"\bself\.state\.sectors\b", "state.sectors"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bself\.state\.conditional_trader_sector\b", "state.conditional_trader_sector"),
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.knowledge_bases\b", "state.knowledge_bases"),
+            (r"\bself\.state\.next_conditional_spawn_hour\b", "state.next_conditional_spawn_hour"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_spawn_conditional_trader", "spawn_conditional_trader", "economy/trader.py",
+        rules=[
+            (r"\bself\.state\.next_human_id\b", "state.next_human_id"),
+            (r"\bself\.state\.conditional_trader_sector\b", "state.conditional_trader_sector"),
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.conditional_trader_id\b", "state.conditional_trader_id"),
+            (r"\bself\.state\.conditional_trader_start_hour\b", "state.conditional_trader_start_hour"),
+            (r"\bself\.state\.conditional_trader_end_hour\b", "state.conditional_trader_end_hour"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+            (r"\bself\.catalog\b", "catalog"),
+            (r"\bgive_starting_equipment\(self\.state, trader, self\.catalog\)", "give_starting_equipment_fn(state, trader, catalog)"),
+            (r"^\s*state = self\.state\n", ""),
+        ],
+        expected_mismatches=[],
+        mismatch_note="spawn_conditional_trader: state=self.state убрана, give_starting_equipment(self.state,trader,self.catalog) → fn(state,trader,catalog)",
+    ),
+    MethodPair(
+        "_expire_conditional_trader_if_expired", "expire_conditional_trader_if_expired", "economy/trader.py",
+        rules=[
+            (r"\bself\.state\.conditional_trader_id\b", "state.conditional_trader_id"),
+            (r"\bself\.state\.conditional_trader_end_hour\b", "state.conditional_trader_end_hour"),
+            (r"\bself\.state\.conditional_trader_sector\b", "state.conditional_trader_sector"),
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+            (r"\bself\.state\.conditional_trader_start_hour\b", "state.conditional_trader_start_hour"),
+            (r"\bself\.state\.conditional_trader_knowledge_hour\b", "state.conditional_trader_knowledge_hour"),
+            (r"\bself\._schedule_conditional_trader\(hour\)", "schedule_fn(state, hour)"),
+            (r"^\s*state = self\.state\n", ""),
+        ],
+        expected_mismatches=[],
+        mismatch_note="expire_conditional_trader_if_expired: state=self.state убрана, _schedule_conditional_trader(hour) → fn(state,hour)",
+    ),
+    MethodPair(
+        "_find_trader_for_item", "find_trader_for_item", "economy/trader.py",
+        rules=[
+            (r"\bself\.state\.stationary_humans\b", "state.stationary_humans"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_purchase_plan", "purchase_plan", "economy/trader.py",
+        rules=[
+            (r"\bself\.state\.items\b", "state.items"),
+            (r"\bself\.state\.anomalies\b", "state.anomalies"),
+            (r"\bself\.PROACTIVE_KITS\b", "PROACTIVE_KITS"),
+            (r"\bself\.trade_price\(([^)]+)\)", "_trade_price(state, catalog, \\1)"),
+            (r"\bcapture_target\(self\.state, group\)", "capture_target_fn(state, group)"),
+            (r"\bgroup_leader\(group, members\)", "group_leader_fn(group, members)"),
+        ],
+        expected_mismatches=[
+            MismatchEntry(33, "target = capture_target_fn(state, group)", "target = None"),
+            MismatchEntry(34, "if target is not None:", "if capture_target_fn is not None:"),
+            MismatchEntry(35, "kit_ref = CAPTURE_KIT_REF.get(species_value(target))", "target = capture_target_fn(state, group)"),
+        ],
+        mismatch_note=(
+            "_purchase_plan: self.trade_price(X) → _trade_price(state, catalog, X) напрямую; "
+            "capture_target(self.state, group) → capture_target_fn(state, group) — "
+            "новая версия оборачивает в if capture_target_fn is not None:"
+        ),
+    ),
+    MethodPair(
+        "_process_rest_trade", "process_rest_trade", "economy/trader.py",
+        rules=[
+            (r"\bself\.state\.stationary_humans\b", "state.stationary_humans"),
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.trader_stock\b", "state.trader_stock"),
+            (r"\bself\.state\.next_item_id\b", "state.next_item_id"),
+            (r"\bself\.state\.items\b", "state.items"),
+            (r"\bself\._combat_human_ids\b", "combat_human_ids"),
+            (r"\bself\.trade_price\(([^)]+)\)", "_trade_price(state, catalog, \\1)"),
+            (r"\bself\.catalog\.create_item\b", "catalog.create_item"),
+            (r"\bself\._purchase_plan\(group, members, stock, buyer_money\)",
+             "purchase_plan_fn(state, catalog, group, members, stock, buyer_money)"),
+            (r"\bactive_members\(self\.state,", "active_members_fn(state,"),
+            (r"\brest_heal\(self\.state,", "rest_heal_fn(state,"),
+            (r"\bgroup_leader\(group, members\)", "group_leader_fn(group, members)"),
+            (r"\bsell_loot\(self\.state,", "sell_loot_fn(state,"),
+            (r"\bsync_npc_from_items\(self\.state,", "sync_items_fn(state,"),
+            (r"\bgive_item\(item, leader.id, leader.inventory\)", "give_item_fn(item, leader.id, leader.inventory)"),
+        ],
+        expected_mismatches=[
+            MismatchEntry(5, "members = active_members_fn(state,  group)", "members = active_members_fn(state, group)"),
+            MismatchEntry(8, "rest_heal_fn(state,  group, members)", "rest_heal_fn(state, group, members)"),
+            MismatchEntry(19, "sell_loot_fn(state,  leader, trader)", "sell_loot_fn(state, leader, trader)"),
+            MismatchEntry(21, "for item_ref, quantity in purchase_plan_fn(state, catalog, group, members, stock, buyer_money):",
+                          "for item_ref, quantity in purchase_plan_fn("),
+        ],
+        mismatch_note=(
+            "_process_rest_trade: self.trade_price → _trade_price(state,catalog,...) напрямую; "
+            "multi-line purchase_plan_fn call в new"
+        ),
+    ),
+    MethodPair(
+        "_process_rest_exchanges", "process_rest_exchanges", "economy/trader.py",
+        rules=[
+            (r"\bself\.state\.faction_relations\b", "state.faction_relations"),
+            (r"\bself\.REST_EXCHANGE_RELATION\b", "REST_EXCHANGE_RELATION"),
+            (r"\bself\.REST_TRADE_RELATION\b", "REST_TRADE_RELATION"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+            (r"group_faction\(first, self\.state\)", "group_faction(first, state)"),
+            (r"group_faction\(second, self\.state\)", "group_faction(second, state)"),
+            (r"\bself\._exchange_knowledge\(first, second, hour\)",
+             "exchange_fn(first, second, state, hour)"),
+            (r"\bself\._barter_groups\(first, second, sector_id, hour\)",
+             "barter_fn(first, second, sector_id, state, hour)"),
+            (r"\blog_relation_change\(self\.state,", "log_relation_change_fn(state,"),
+        ],
+        expected_mismatches=[
+            MismatchEntry(27, "log_relation_change_fn(state, hour, first_faction, second_faction, delta, evt.id)",
+                          "log_relation_change(state, hour, first_faction, second_faction, delta, evt.id)"),
+        ],
+        mismatch_note=(
+            "process_rest_exchanges: self.state → state через rules для group_faction; "
+            "log_relation_change_fn → log_relation_change (callback signature)"
+        ),
+    ),
+    MethodPair(
+        "_exchange_knowledge", "exchange_knowledge", "economy/trader.py",
+        rules=[
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.knowledge_bases\b", "state.knowledge_bases"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_barter_groups", "barter_groups", "economy/trader.py",
+        rules=[
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.items\b", "state.items"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+            (r"\bself\.REST_TRADE_PRICE_SHARE\b", "REST_TRADE_PRICE_SHARE"),
+            (r"\bgive_item\(item, buyer.id, buyer.inventory\)", "give_item_fn(item, buyer.id, buyer.inventory)"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="_barter_groups: self.REST_TRADE_PRICE_SHARE → REST_TRADE_PRICE_SHARE (module const); give_item → give_item_fn",
+    ),
+    MethodPair(
+        "_save_relation_snapshot", "save_relation_snapshot", "relations/snapshot.py",
+        rules=[
+            (r"\bself\.state\.faction_relations\b", "state.faction_relations"),
+            (r"\bself\.state\.prev_relation_snapshot\b", "state.prev_relation_snapshot"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_known_anomaly_sectors", "known_anomaly_sectors", "ai/intentions.py",
+        rules=[
+            (r"\bself\.state\.knowledge_bases\b", "state.knowledge_bases"),
+        ],
+        expected_mismatches=[
+            MismatchEntry(0, "kb = state.knowledge_bases.get(npc.id)", "return {"),
+            MismatchEntry(1, "if not kb:", "f.payload[\"sector_id\"]"),
+            MismatchEntry(2, "return set()", "for f in knowledge_facts"),
+            MismatchEntry(3, "return known_anomaly_sectors(kb.get_facts(KnowledgeType.ANOMALY))", "if f.payload.get(\"sector_id\") is not None"),
+        ],
+        mismatch_note=(
+            "_known_anomaly_sectors: метод был обёрткой — брал facts из "
+            "state.knowledge_bases.get(npc.id).get_facts(...), передавал в known_anomaly_sectors(). "
+            "В доменном модуле known_anomaly_sectors(knowledge_facts) принимает факты напрямую. "
+            "Структурно разные тела — old: wrapper, new: прямая реализация."
+        ),
+    ),
+    MethodPair(
+        "_process_daily_export", "process_daily_export", "economy/export.py",
+        rules=[
+            (r"\bself\.state\.time\b", "state.time"),
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.import_export\b", "state.import_export"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+]
+
+# ============================================================
 # WRAPPERS: единый диспетчер для всех батчей
 # ============================================================
 
@@ -1083,7 +1304,8 @@ def audit_b8():
             if old_norm[old_idx] != new_norm[new_idx]:
                 found = False
                 for em in pair.expected_mismatches:
-                    if em.operator_index == len(mismatches_found) + 1:
+                    # operator_index — это индекс строки в old_norm, где ожидается расхождение
+                    if em.operator_index == old_idx:
                         actual_trans = old_norm[old_idx] if old_idx < len(old_norm) else "<MISSING>"
                         actual_new = new_norm[new_idx] if new_idx < len(new_norm) else "<MISSING>"
                         if mismatches_match(old_idx, actual_trans, actual_new, em):
@@ -1166,6 +1388,148 @@ def audit_b8():
     return 0 if all_ok else 1
 
 
+def audit_b9_both():
+    """Полный аудит B9: equivalent + structural + gates."""
+    return audit_b9()
+
+
+def audit_b9():
+    """Аудит батча B9: 14 методов (trader/rest/knowledge extraction)."""
+    print("=" * 70)
+    print("AUDIT BATCH B9: trader/rest/knowledge extraction (14 methods)")
+    print("Pre-batch commit: " + B9_PRE_COMMIT)
+    print("=" * 70)
+
+    checked_pairs = 0
+    failures = 0
+    all_ok = True
+
+    for pair in BATCH_B9:
+        sep = "-" * 60
+        print("")
+        print(sep)
+        print("PAIR: " + pair.old_name + " -> " + pair.new_name +
+              " (" + pair.target_module + ")")
+
+        old_code = git_show("src/zonesim/simulation/engine.py", B9_PRE_COMMIT)
+        old_body = extract_body(old_code, pair.old_name)
+        if old_body is None:
+            print("  ERROR: " + pair.old_name + " not found in git at " + B9_PRE_COMMIT)
+            all_ok = False
+            failures += 1
+            continue
+        print("  OLD body: " + str(len(old_body.splitlines())) + " lines")
+
+        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if new_body is None:
+            print("  ERROR: " + pair.new_name + " not in " + pair.target_module)
+            all_ok = False
+            failures += 1
+            continue
+        print("  NEW body: " + str(len(new_body.splitlines())) + " lines")
+
+        checked_pairs += 1
+
+        # apply rules to OLD code to transform it into NEW code style
+        old_applied = apply_rules(old_body, pair.rules)
+        # normalize
+        old_norm = normalize(old_applied)
+        new_norm = normalize(new_body)
+
+        # Check mismatches
+        pair_failures = 0
+        mismatches_found = []
+        new_idx = 0
+        old_idx = 0
+        while old_idx < len(old_norm) and new_idx < len(new_norm):
+            if old_norm[old_idx] != new_norm[new_idx]:
+                found = False
+                for em in pair.expected_mismatches:
+                    # operator_index — это индекс строки в old_norm, где ожидается расхождение
+                    if em.operator_index == old_idx:
+                        actual_trans = old_norm[old_idx] if old_idx < len(old_norm) else "<MISSING>"
+                        actual_new = new_norm[new_idx] if new_idx < len(new_norm) else "<MISSING>"
+                        if mismatches_match(old_idx, actual_trans, actual_new, em):
+                            print("  MM" + str(len(mismatches_found) + 1) + ": " +
+                                  "TRANS: " + actual_trans + " | NEW: " + actual_new)
+                            found = True
+                            mismatches_found.append(em)
+                            old_idx += 1
+                            new_idx += 1
+                            break
+                if not found:
+                    print("  DIFF " + str(new_idx) + ": old=" + old_norm[old_idx] +
+                          " new=" + new_norm[new_idx])
+                    pair_failures += 1
+                    old_idx += 1
+                    new_idx += 1
+            else:
+                old_idx += 1
+                new_idx += 1
+
+        # trailing lines
+        while old_idx < len(old_norm):
+            print("  TRAIL old: " + old_norm[old_idx])
+            pair_failures += 1
+            old_idx += 1
+        while new_idx < len(new_norm):
+            print("  TRAIL new: " + new_norm[new_idx])
+            pair_failures += 1
+            new_idx += 1
+
+        # GATE 1: equivalent
+        if pair_failures > 0:
+            all_ok = False
+            failures += 1
+        print("  GATE 1 (equivalent): " + ("OK" if pair_failures == 0 else "DIFF (" + str(pair_failures) + " mismatches)"))
+
+        # GATE 2: removed from engine
+        engine_code_now = (SRC / "simulation" / "engine.py").read_text(encoding="utf-8")
+        has_method = "def " + pair.old_name in engine_code_now
+        if has_method:
+            print("  GATE 2 (removed from engine): FAIL (method still present)")
+            failures += 1
+            all_ok = False
+        else:
+            print("  GATE 2 (removed from engine): OK")
+
+        # GATE 3: no duplicates
+        mod_code = (SRC / pair.target_module).read_text(encoding="utf-8")
+        has_dup = ("def " + pair.new_name in mod_code
+                   and "def " + pair.old_name in engine_code_now)
+        if has_dup:
+            print("  GATE 3 (no duplicate): FAIL")
+            failures += 1
+            all_ok = False
+        else:
+            print("  GATE 3 (no duplicate): OK")
+
+    # GATE 4: LOST CALLS — checked_pairs == len(BATCH_B9)
+    total_pairs = len(BATCH_B9)
+    print("")
+    print("GATE 4 (checked_pairs): " + str(checked_pairs) + " / " + str(total_pairs))
+    if checked_pairs != total_pairs:
+        print("  FAIL: проверено " + str(checked_pairs) + " пар из " + str(total_pairs))
+        all_ok = False
+        failures += 1
+    else:
+        print("  OK")
+
+    # GATE 5: STATIC CALL VALIDATION
+    print("")
+    print("GATE 5 (fail-on-miss): " + ("OK" if all_ok else "FAIL"))
+
+    print("")
+    print("B9 AUDIT SUMMARY: " + str(checked_pairs) + " pairs checked, " +
+          str(failures) + " failures, checked_pairs=" + str(checked_pairs) + "/" + str(total_pairs))
+    if all_ok:
+        print("B9 AUDIT PASSED")
+    else:
+        print("B9 AUDIT FAILED")
+    print("=" * 70)
+    return 0 if all_ok else 1
+
+
 def dispatch_batch(batch, mode=None):
     """Единый диспетчер для всех батчей.
 
@@ -1184,6 +1548,7 @@ def dispatch_batch(batch, mode=None):
         "B6": audit_b6_both,
         "B7": audit_b7_both,
         "B8": audit_b8_both,
+        "B9": audit_b9_both,
     }
 
     if mode is None or mode == "both":
@@ -2344,7 +2709,8 @@ def audit_b5():
             if old_norm[old_idx] != new_norm[new_idx]:
                 found = False
                 for em in pair.expected_mismatches:
-                    if em.operator_index == len(mismatches_found) + 1:
+                    # operator_index — это индекс строки в old_norm, где ожидается расхождение
+                    if em.operator_index == old_idx:
                         actual_trans = old_norm[old_idx] if old_idx < len(old_norm) else "<MISSING>"
                         actual_new = new_norm[new_idx] if new_idx < len(new_norm) else "<MISSING>"
                         if mismatches_match(old_idx, actual_trans, actual_new, em):
@@ -2525,7 +2891,8 @@ def audit_b6():
             if old_norm[old_idx] != new_norm[new_idx]:
                 found = False
                 for em in pair.expected_mismatches:
-                    if em.operator_index == len(mismatches_found) + 1:
+                    # operator_index — это индекс строки в old_norm, где ожидается расхождение
+                    if em.operator_index == old_idx:
                         actual_trans = old_norm[old_idx] if old_idx < len(old_norm) else "<MISSING>"
                         actual_new = new_norm[new_idx] if new_idx < len(new_norm) else "<MISSING>"
                         if mismatches_match(old_idx, actual_trans, actual_new, em):
@@ -2838,7 +3205,7 @@ def audit_static_call_validation():
 
 def main():
     parser = argparse.ArgumentParser(description="Аудит B1/B2/B2_1/B3/B4/B5/B6/B7 сервисных методов")
-    parser.add_argument("--batch", choices=["B1", "B2", "B2_1", "B3", "B4", "B5", "B6", "B7", "B8"],
+    parser.add_argument("--batch", choices=["B1", "B2", "B2_1", "B3", "B4", "B5", "B6", "B7", "B8", "B9"],
                         default="B1")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--equivalent", action="store_true")
