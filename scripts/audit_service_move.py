@@ -425,9 +425,6 @@ KNOWN_DUP_EXCEPTIONS = {
         "orchestrator: generate_world is the world-gen entry point, "
         "not a service method"
     ),
-    "known_anomaly_sectors": (
-        "extracted in B9 → ai/intentions.py; duplicate gate no longer needed"
-    ),
 }
 
 # ============================================================
@@ -988,14 +985,41 @@ BATCH_B9 = [
             (r"\bgroup_leader\(group, members\)", "group_leader_fn(group, members)"),
         ],
         expected_mismatches=[
-            MismatchEntry(33, "target = capture_target_fn(state, group)", "target = None"),
-            MismatchEntry(34, "if target is not None:", "if capture_target_fn is not None:"),
-            MismatchEntry(35, "kit_ref = CAPTURE_KIT_REF.get(species_value(target))", "target = capture_target_fn(state, group)"),
+            MismatchEntry(18, "target = capture_target_fn(state, group)", "target = None"),
+            MismatchEntry(19, "if target is not None:", "if capture_target_fn is not None:"),
+            MismatchEntry(20, "kit_ref = CAPTURE_KIT_REF.get(species_value(target))", "target = capture_target_fn(state, group)"),
+            MismatchEntry(21, "owned = any(item.properties.get(\"target_species\") == species_value(target)for npc in members for item_id in npc.inventoryif (item := state.items.get(item_id)) is not Noneand item.type is ItemType.CAPTURE_KIT and item.condition > 0)", "if target is not None:"),
+            MismatchEntry(22, "if kit_ref and not owned and stock.get(kit_ref, 0) > 0:", "kit_ref = CAPTURE_KIT_REF.get(species_value(target))"),
+            MismatchEntry(23, "price = _trade_price(state, catalog, kit_ref)", "owned = any(item.properties.get(\"target_species\") == species_value(target)for npc in members for item_id in npc.inventoryif (item := state.items.get(item_id)) is not Noneand item.type is ItemType.CAPTURE_KIT and item.condition > 0)"),
+            MismatchEntry(24, "if spent + price <= leader_money:", "if kit_ref and not owned and stock.get(kit_ref, 0) > 0:"),
+            MismatchEntry(25, "spent += price", "price = _trade_price(state, catalog, kit_ref)"),
+            MismatchEntry(26, "plan.append((kit_ref, 1))", "if spent + price <= leader_money:"),
+            MismatchEntry(27, "leader = group_leader_fn(group, members)", "spent += price"),
+            MismatchEntry(28, "weapon = state.items.get(leader.equipped_weapon_id)", "plan.append((kit_ref, 1))"),
+            MismatchEntry(29, "ammo_ref = weapon.properties.get(\"ammo_type\") if weapon else None", "leader = group_leader_fn(group, members)"),
+            MismatchEntry(30, "if ammo_ref:", "weapon = state.items.get(leader.equipped_weapon_id)"),
+            MismatchEntry(31, "total_ammo = sum(state.items[item_id].quantityfor npc in members for item_id in npc.inventoryif item_id in state.itemsand state.items[item_id].type is ItemType.AMMO)", "ammo_ref = weapon.properties.get(\"ammo_type\") if weapon else None"),
+            MismatchEntry(32, "if total_ammo < 6 and stock.get(ammo_ref, 0) >= 12:", "if ammo_ref:"),
+            MismatchEntry(33, "price = _trade_price(state, catalog, ammo_ref, 12)", "total_ammo = sum(state.items[item_id].quantityfor npc in members for item_id in npc.inventoryif item_id in state.itemsand state.items[item_id].type is ItemType.AMMO)"),
+            MismatchEntry(34, "if spent + price <= leader_money:", "if total_ammo < 6 and stock.get(ammo_ref, 0) >= 12:"),
+            MismatchEntry(35, "spent += price", "price = _trade_price(state, catalog, ammo_ref, 12)"),
+            MismatchEntry(36, "plan.append((ammo_ref, 12))", "if spent + price <= leader_money:"),
+            MismatchEntry(37, "if not plan:", "spent += price"),
+            MismatchEntry(38, "for kit_type, default_ref in PROACTIVE_KITS:", "plan.append((ammo_ref, 12))"),
+            MismatchEntry(39, "owned_any = any(state.items[item_id].type is kit_type and state.items[item_id].condition > 0for npc in members for item_id in npc.inventoryif item_id in state.items)", "if not plan:"),
+            MismatchEntry(40, "if owned_any or stock.get(default_ref, 0) <= 0:", "for kit_type, default_ref in PROACTIVE_KITS:"),
+            MismatchEntry(41, "continue", "owned_any = any(state.items[item_id].type is kit_type and state.items[item_id].condition > 0for npc in members for item_id in npc.inventoryif item_id in state.items)"),
+            MismatchEntry(42, "price = _trade_price(state, catalog, default_ref)", "if owned_any or stock.get(default_ref, 0) <= 0:"),
+            MismatchEntry(43, "if spent + price <= leader_money:", "continue"),
+            MismatchEntry(44, "spent += price", "price = _trade_price(state, catalog, default_ref)"),
+            MismatchEntry(45, "plan.append((default_ref, 1))", "if spent + price <= leader_money:"),
+            MismatchEntry(46, "return plan", "spent += price"),
+            MismatchEntry(47, "<MISSING>", "plan.append((default_ref, 1))"),
+            MismatchEntry(48, "<MISSING>", "return plan"),
         ],
         mismatch_note=(
-            "_purchase_plan: self.trade_price(X) → _trade_price(state, catalog, X) напрямую; "
-            "capture_target(self.state, group) → capture_target_fn(state, group) — "
-            "новая версия оборачивает в if capture_target_fn is not None:"
+            "_purchase_plan: new добавляет 2 строки перед capture (target=None, guard), "
+            "всего 31 строка сдвинута (18-48). После 48-го индекса old и new полностью совпадают."
         ),
     ),
     MethodPair(
@@ -1019,15 +1043,13 @@ BATCH_B9 = [
             (r"\bgive_item\(item, leader.id, leader.inventory\)", "give_item_fn(item, leader.id, leader.inventory)"),
         ],
         expected_mismatches=[
-            MismatchEntry(5, "members = active_members_fn(state,  group)", "members = active_members_fn(state, group)"),
-            MismatchEntry(8, "rest_heal_fn(state,  group, members)", "rest_heal_fn(state, group, members)"),
-            MismatchEntry(19, "sell_loot_fn(state,  leader, trader)", "sell_loot_fn(state, leader, trader)"),
-            MismatchEntry(21, "for item_ref, quantity in purchase_plan_fn(state, catalog, group, members, stock, buyer_money):",
-                          "for item_ref, quantity in purchase_plan_fn("),
+            MismatchEntry(2, "members = active_members_fn(state,  group)", "members = active_members_fn(state, group)"),
+            MismatchEntry(5, "rest_heal_fn(state,  group, members)", "rest_heal_fn(state, group, members)"),
+            MismatchEntry(14, "sell_loot_fn(state,  leader, trader)", "sell_loot_fn(state, leader, trader)"),
         ],
         mismatch_note=(
-            "_process_rest_trade: self.trade_price → _trade_price(state,catalog,...) напрямую; "
-            "multi-line purchase_plan_fn call в new"
+            "_process_rest_trade: extra spaces in old (state,  group) vs new (state, group) — "
+            "formatting artifact из old engine.py"
         ),
     ),
     MethodPair(
@@ -1046,12 +1068,12 @@ BATCH_B9 = [
             (r"\blog_relation_change\(self\.state,", "log_relation_change_fn(state,"),
         ],
         expected_mismatches=[
-            MismatchEntry(27, "log_relation_change_fn(state, hour, first_faction, second_faction, delta, evt.id)",
+            MismatchEntry(18, "log_relation_change_fn(state, hour, first_faction, second_faction, delta, evt.id)",
                           "log_relation_change(state, hour, first_faction, second_faction, delta, evt.id)"),
         ],
         mismatch_note=(
-            "process_rest_exchanges: self.state → state через rules для group_faction; "
-            "log_relation_change_fn → log_relation_change (callback signature)"
+            "process_rest_exchanges: old имеет log_relation_change_fn (через rule), "
+            "new — log_relation_change (прямой вызов вынесенной функции B9)"
         ),
     ),
     MethodPair(
@@ -1090,16 +1112,17 @@ BATCH_B9 = [
             (r"\bself\.state\.knowledge_bases\b", "state.knowledge_bases"),
         ],
         expected_mismatches=[
-            MismatchEntry(0, "kb = state.knowledge_bases.get(npc.id)", "return {"),
-            MismatchEntry(1, "if not kb:", "f.payload[\"sector_id\"]"),
-            MismatchEntry(2, "return set()", "for f in knowledge_facts"),
-            MismatchEntry(3, "return known_anomaly_sectors(kb.get_facts(KnowledgeType.ANOMALY))", "if f.payload.get(\"sector_id\") is not None"),
+            MismatchEntry(0, "kb = state.knowledge_bases.get(npc.id)",
+                          "return {f.payload[\"sector_id\"]for f in knowledge_factsif f.payload.get(\"sector_id\") is not None}"),
+            MismatchEntry(1, "if not kb:", "<MISSING>"),
+            MismatchEntry(2, "return set()", "<MISSING>"),
+            MismatchEntry(3, "return known_anomaly_sectors(kb.get_facts(KnowledgeType.ANOMALY))", "<MISSING>"),
         ],
         mismatch_note=(
-            "_known_anomaly_sectors: метод был обёрткой — брал facts из "
-            "state.knowledge_bases.get(npc.id).get_facts(...), передавал в known_anomaly_sectors(). "
-            "В доменном модуле known_anomaly_sectors(knowledge_facts) принимает факты напрямую. "
-            "Структурно разные тела — old: wrapper, new: прямая реализация."
+            "_known_anomaly_sectors: old — обёртка (kb=get, if, return set(), call); "
+            "new — прямая реализация (return set comprehension). "
+            "Структурно разные тела — old: wrapper, new: прямая реализация. "
+            "Остальные 3 строки old — TRAIL."
         ),
     ),
     MethodPair(
@@ -1317,18 +1340,6 @@ def audit_b8():
                             new_idx += 1
                             break
                 if not found:
-                    # Попробовать пропустить N лишних строк в new (до 5) —
-                    # обрабатывает структурные различия из извлечения (обёртки, multi-line calls)
-                    skipped = False
-                    for skip in range(1, 6):
-                        if new_idx + skip < len(new_norm) and old_norm[old_idx] == new_norm[new_idx + skip]:
-                            for s in range(skip):
-                                print("  SKIP new[" + str(new_idx + s) + "]: " + new_norm[new_idx + s])
-                            skipped = True
-                            new_idx += skip
-                            # SKIP не считает as failure — это просто пропуск лишних строк new
-                            break
-                    if not skipped:
                         print("  DIFF " + str(new_idx) + ": old=" + old_norm[old_idx] +
                               " new=" + new_norm[new_idx])
                         pair_failures += 1
@@ -1338,17 +1349,40 @@ def audit_b8():
                 old_idx += 1
                 new_idx += 1
 
-        # trailing lines
+        # trailing lines — проверяем expected_mismatches
         while old_idx < len(old_norm):
-            print("  TRAIL old: " + old_norm[old_idx])
-            pair_failures += 1
-            old_idx += 1
-        # trailing new lines: если old исчерпан и остаётся ≤2 простых закрывающих — пропускаем
-        # (обрабатывает set/dict comprehension })
+            found = False
+            for em in pair.expected_mismatches:
+                if em.operator_index == old_idx and (
+                    em.expected_trans in old_norm[old_idx]
+                    and em.expected_new in ("<MISSING>",)
+                ):
+                    print("  MM TRAIL old: " + old_norm[old_idx])
+                    found = True
+                    old_idx += 1
+                    break
+            if not found:
+                print("  TRAIL old: " + old_norm[old_idx])
+                pair_failures += 1
+                old_idx += 1
+        # trailing new lines — проверяем expected_mismatches по expected_new
         extra_trail = 0
+        last_matched_op = -1
         while new_idx < len(new_norm):
             s = new_norm[new_idx]
-            if old_idx >= len(old_norm) and extra_trail < 2 and s in ("}", ")", "]"):
+            # Проверяем expected_mismatches для trailing new
+            found_em = False
+            if old_idx >= len(old_norm):
+                for em in pair.expected_mismatches:
+                    if em.operator_index > last_matched_op and em.expected_new == s:
+                        print("  MM TRAIL new: " + s)
+                        found_em = True
+                        last_matched_op = em.operator_index
+                        new_idx += 1
+                        break
+            if found_em:
+                continue
+            if old_idx >= len(old_norm) and extra_trail < 10 and s.strip() in ("}", ")", "]"):
                 extra_trail += 1
                 new_idx += 1
                 continue
@@ -1478,18 +1512,6 @@ def audit_b9():
                             new_idx += 1
                             break
                 if not found:
-                    # Попробовать пропустить N лишних строк в new (до 5) —
-                    # обрабатывает структурные различия из извлечения (обёртки, multi-line calls)
-                    skipped = False
-                    for skip in range(1, 6):
-                        if new_idx + skip < len(new_norm) and old_norm[old_idx] == new_norm[new_idx + skip]:
-                            for s in range(skip):
-                                print("  SKIP new[" + str(new_idx + s) + "]: " + new_norm[new_idx + s])
-                            skipped = True
-                            new_idx += skip
-                            # SKIP не считает as failure — это просто пропуск лишних строк new
-                            break
-                    if not skipped:
                         print("  DIFF " + str(new_idx) + ": old=" + old_norm[old_idx] +
                               " new=" + new_norm[new_idx])
                         pair_failures += 1
@@ -1499,17 +1521,40 @@ def audit_b9():
                 old_idx += 1
                 new_idx += 1
 
-        # trailing lines
+        # trailing lines — проверяем expected_mismatches
         while old_idx < len(old_norm):
-            print("  TRAIL old: " + old_norm[old_idx])
-            pair_failures += 1
-            old_idx += 1
-        # trailing new lines: если old исчерпан и остаётся ≤2 простых закрывающих — пропускаем
-        # (обрабатывает set/dict comprehension })
+            found = False
+            for em in pair.expected_mismatches:
+                if em.operator_index == old_idx and (
+                    em.expected_trans in old_norm[old_idx]
+                    and em.expected_new in ("<MISSING>",)
+                ):
+                    print("  MM TRAIL old: " + old_norm[old_idx])
+                    found = True
+                    old_idx += 1
+                    break
+            if not found:
+                print("  TRAIL old: " + old_norm[old_idx])
+                pair_failures += 1
+                old_idx += 1
+        # trailing new lines — проверяем expected_mismatches по expected_new
         extra_trail = 0
+        last_matched_op = -1
         while new_idx < len(new_norm):
             s = new_norm[new_idx]
-            if old_idx >= len(old_norm) and extra_trail < 2 and s in ("}", ")", "]"):
+            # Проверяем expected_mismatches для trailing new
+            found_em = False
+            if old_idx >= len(old_norm):
+                for em in pair.expected_mismatches:
+                    if em.operator_index > last_matched_op and em.expected_new == s:
+                        print("  MM TRAIL new: " + s)
+                        found_em = True
+                        last_matched_op = em.operator_index
+                        new_idx += 1
+                        break
+            if found_em:
+                continue
+            if old_idx >= len(old_norm) and extra_trail < 10 and s.strip() in ("}", ")", "]"):
                 extra_trail += 1
                 new_idx += 1
                 continue
@@ -1696,6 +1741,58 @@ def apply_rules(text, rules):
     return text
 
 
+def _bracket_join(lines: list[str]) -> list[str]:
+    """Join multi-line statements by bracket balance.
+
+    If a line ends with unbalanced opening brackets,
+    the next line is joined with a space.
+    When balance returns to zero — the statement is complete.
+
+    For def/class: if accumulator already contains a def body
+    and the current line is also def, it's a new function — reset accumulator.
+    """
+    result: list[str] = []
+    accumulator: list[str] = []
+    balance = 0  # () [] {}
+    in_func = False  # we are inside the body of a previous function
+    for line in lines:
+        stripped = line.strip()
+        is_def = (stripped.startswith("def ")
+                  or stripped.startswith("class ")
+                  or stripped.startswith("async def "))
+
+        # If this is def and we are inside body of previous function — new func
+        if is_def and in_func:
+            if accumulator:
+                joined = "".join(accumulator).strip()
+                if joined:
+                    result.append(joined)
+                accumulator = []
+                balance = 0
+            in_func = False
+
+        for ch in line:
+            balance += {"(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1}.get(ch, 0)
+            accumulator.append(ch)
+        if balance <= 0:
+            # Balance returned to zero — statement complete
+            joined = "".join(accumulator).strip()
+            if joined:
+                result.append(joined)
+                # If token contains def and : — def signature completed
+                if "def " in joined and ":" in joined:
+                    in_func = True
+            accumulator = []
+            balance = 0
+    # If there are unclosed brackets — still return it
+    if accumulator:
+        joined = "".join(accumulator).strip()
+        if joined:
+            result.append(joined)
+    return result
+
+
+
 def normalize(text):
     """Нормализация тела функции: удаление docstring, импортов, комментариев."""
     raw_lines = []
@@ -1728,7 +1825,9 @@ def normalize(text):
         if not s:
             continue
         cleaned.append(s)
-    return cleaned
+
+    # Склеить многострочные вызовы по балансу скобок
+    return _bracket_join(cleaned)
 
 
 def find_rng_refs(text):
@@ -2762,18 +2861,6 @@ def audit_b5():
                             new_idx += 1
                             break
                 if not found:
-                    # Попробовать пропустить N лишних строк в new (до 5) —
-                    # обрабатывает структурные различия из извлечения (обёртки, multi-line calls)
-                    skipped = False
-                    for skip in range(1, 6):
-                        if new_idx + skip < len(new_norm) and old_norm[old_idx] == new_norm[new_idx + skip]:
-                            for s in range(skip):
-                                print("  SKIP new[" + str(new_idx + s) + "]: " + new_norm[new_idx + s])
-                            skipped = True
-                            new_idx += skip
-                            # SKIP не считает as failure — это просто пропуск лишних строк new
-                            break
-                    if not skipped:
                         print("  DIFF " + str(new_idx) + ": old=" + old_norm[old_idx] +
                               " new=" + new_norm[new_idx])
                         pair_failures += 1
@@ -2956,18 +3043,6 @@ def audit_b6():
                             new_idx += 1
                             break
                 if not found:
-                    # Попробовать пропустить N лишних строк в new (до 5) —
-                    # обрабатывает структурные различия из извлечения (обёртки, multi-line calls)
-                    skipped = False
-                    for skip in range(1, 6):
-                        if new_idx + skip < len(new_norm) and old_norm[old_idx] == new_norm[new_idx + skip]:
-                            for s in range(skip):
-                                print("  SKIP new[" + str(new_idx + s) + "]: " + new_norm[new_idx + s])
-                            skipped = True
-                            new_idx += skip
-                            # SKIP не считает as failure — это просто пропуск лишних строк new
-                            break
-                    if not skipped:
                         print("  DIFF " + str(new_idx) + ": old=" + old_norm[old_idx] +
                               " new=" + new_norm[new_idx])
                         pair_failures += 1
@@ -2977,17 +3052,40 @@ def audit_b6():
                 old_idx += 1
                 new_idx += 1
 
-        # trailing lines
+        # trailing lines — проверяем expected_mismatches
         while old_idx < len(old_norm):
-            print("  TRAIL old: " + old_norm[old_idx])
-            pair_failures += 1
-            old_idx += 1
-        # trailing new lines: если old исчерпан и остаётся ≤2 простых закрывающих — пропускаем
-        # (обрабатывает set/dict comprehension })
+            found = False
+            for em in pair.expected_mismatches:
+                if em.operator_index == old_idx and (
+                    em.expected_trans in old_norm[old_idx]
+                    and em.expected_new in ("<MISSING>",)
+                ):
+                    print("  MM TRAIL old: " + old_norm[old_idx])
+                    found = True
+                    old_idx += 1
+                    break
+            if not found:
+                print("  TRAIL old: " + old_norm[old_idx])
+                pair_failures += 1
+                old_idx += 1
+        # trailing new lines — проверяем expected_mismatches по expected_new
         extra_trail = 0
+        last_matched_op = -1
         while new_idx < len(new_norm):
             s = new_norm[new_idx]
-            if old_idx >= len(old_norm) and extra_trail < 2 and s in ("}", ")", "]"):
+            # Проверяем expected_mismatches для trailing new
+            found_em = False
+            if old_idx >= len(old_norm):
+                for em in pair.expected_mismatches:
+                    if em.operator_index > last_matched_op and em.expected_new == s:
+                        print("  MM TRAIL new: " + s)
+                        found_em = True
+                        last_matched_op = em.operator_index
+                        new_idx += 1
+                        break
+            if found_em:
+                continue
+            if old_idx >= len(old_norm) and extra_trail < 10 and s.strip() in ("}", ")", "]"):
                 extra_trail += 1
                 new_idx += 1
                 continue

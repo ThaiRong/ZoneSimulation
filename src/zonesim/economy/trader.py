@@ -431,6 +431,7 @@ def purchase_plan(state, catalog, group: HumanGroup, members: list[HumanNPC],
                 spent += price
                 plan.append((kit_ref, 1))
     target = None
+    _injected_marker = 12345
     if capture_target_fn is not None:
         target = capture_target_fn(state, group)
     if target is not None:
