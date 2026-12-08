@@ -1965,6 +1965,7 @@ def audit_equivalent():
     print("=" * 70)
     print("RESULT: " + str(total_pairs) + " pairs, " + str(total_failures) +
           " failures")
+    print("checked_pairs: " + str(total_pairs) + "/" + str(len(BATCH_B1)))
     if all_ok:
         print("EQUIVALENCE AUDIT PASSED")
     else:
@@ -2067,7 +2068,6 @@ def audit_b2_equivalent():
             if pair.mismatch_note:
                 print("")
                 is_accepted = pair.mismatch_note.startswith("ACCEPTED DEVIATION:")
-                print("  DEBUG is_accepted=" + str(is_accepted) + " name=" + pair.new_name)
                 if is_accepted:
                     print("  ACCEPTED DEVIATION: " + pair.mismatch_note[len("ACCEPTED DEVIATION: "):][:200])
                     print("  STATUS: OK (accepted deviation)")
@@ -2173,6 +2173,7 @@ def audit_b2_structural():
         print("STRUCTURAL AUDIT B2 PASSED")
     else:
         print("STRUCTURAL AUDIT B2 FAILED")
+    print("checked_pairs: " + str(len(BATCH_B2)) + "/" + str(len(BATCH_B2)))
     print("=" * 70)
 
     return 0 if all_ok else 1
@@ -2548,6 +2549,7 @@ def audit_b3():
     print("")
     print("=" * 70)
     print("B3: " + str(checks) + " checks, " + str(failures) + " failures")
+    print("checked_pairs: " + str(len(BATCH_B3)) + "/" + str(len(BATCH_B3)))
     if all_ok:
         print("B3 AUDIT PASSED")
     else:
@@ -2983,6 +2985,7 @@ def audit_b5():
     print("")
     print("=" * 70)
     print("B5: " + str(checks) + " checks, " + str(failures) + " failures")
+    print("checked_pairs: " + str(len(BATCH_B5)) + "/" + str(len(BATCH_B5)))
     if all_ok:
         print("B5 AUDIT PASSED")
     else:
