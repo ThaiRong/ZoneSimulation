@@ -35,24 +35,24 @@ def home_sector_id(
 
 def distance_to_border(
     sectors: dict[int, Any],
-    border_dist: dict[int, int] | None = None,
-) -> dict[int, int] | None:
+    border_dist: dict[int, int] | None,
+) -> dict[int, int]:
     """Расстояние в рёбрах до ближайшего граничного сектора (§6.2).
 
-    Возвращает полный словарь расстояний. Если передан border_dist —
-    используется как кэш (BFS уже выполнен).
+    Если border_dist is None — вычисляет полный BFS-словарь.
+    Если border_dist is not None — возвращает его как кэш.
+    Возвращает dict[int, int] (все расстояния). Вызывающий делает .get(sector_id).
     """
-    if border_dist is not None:
-        return border_dist
-
-    dist: dict[int, int] = {}
-    queue = [sid for sid, s in sectors.items() if s.is_border]
-    for sid in queue:
-        dist[sid] = 0
-    while queue:
-        current = queue.pop(0)
-        for nid in sectors[current].neighbors:
-            if nid not in dist:
-                dist[nid] = dist[current] + 1
-                queue.append(nid)
-    return dist
+    if border_dist is None:
+        dist: dict[int, int] = {}
+        queue = [sid for sid, s in sectors.items() if s.is_border]
+        for sid in queue:
+            dist[sid] = 0
+        while queue:
+            current = queue.pop(0)
+            for nid in sectors[current].neighbors:
+                if nid not in dist:
+                    dist[nid] = dist[current] + 1
+                    queue.append(nid)
+        return dist
+    return border_dist
