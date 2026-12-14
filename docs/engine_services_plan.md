@@ -1050,6 +1050,118 @@ process_capture_monster         → actions/capture.py   (8 хелперов)
 
 ---
 
+### Батч 10 — фактический состав (3.9-B10)
+
+**Fork критерий:** метод вызывает ТОЛЬКО `self._<уже вынесенные>` или чистые внешние функции.
+**Вызовов `self._<ещё не вынесенный хелпер>`** — 0 (все зависимости включены в батч).
+**HEAD:** 16edec7
+
+#### Фактический состав (13 методов)
+
+| # | Метод engine | Строка | Целевой модуль | Зависимости (self._xxx) | Зависимости (функции) | Статус |
+|---|-------------|--------|----------------|------------------------|----------------------|--------|
+| 1 | `_process_distress_signals` | 271 | economy/trader.py | — | `active_members` (B1/B2.1), `get_distance` (ext) | ✅ ГОТОВ |
+| 2 | `_aid_distress_group` | 335 | economy/trader.py | — | `active_members` (B1/B2.1), `use_medkit_charge` (B2) | ✅ ГОТОВ |
+| 3 | `_phase4_monster_intentions` | 484 | monsters/behavior.py | — | `monster_group_members` (B1), `species_value` (ext), `should_pursue` (ext), `choose_group_intention` (ext) | ✅ ГОТОВ |
+| 4 | `_check_monster_anomaly_contacts` | 523 | anomalies/contact.py | — | `monster_group_members` (B1), `species_value` (ext), `check_anomaly_contact` (ext), `apply_anomaly_damage` (ext), `create_corpse` (B8) | ✅ ГОТОВ |
+| 5 | `_sleep_tick` | 569 | needs/sleep.py | — | `HumanGroup` (ext), `human_sleep_recover` (ext), `sector_humans` (ext) | ✅ ГОТОВ |
+| 6 | `_rest_tick` | 633 | needs/healing.py | `_base_heal_tick` (#7, в батче) | — | ✅ ГОТОВ |
+| 7 | `_base_heal_tick` | 651 | needs/healing.py | — | `home_sector_id` (B1/B2.1), `trade_price` (B9) | ✅ ГОТОВ |
+| 8 | `_research_tick` | 667 | anomalies/research.py | — | `update_stamina` (ext), `STAMINA_COST_RESEARCH` (ext), `research_anomaly` (ext), `give_artifact` (B2), `set_unconscious_or_dead` (B2) | ✅ ГОТОВ |
+| 9 | `_exit_tick` | 791 | needs/exit.py | — | `process_exile_attempt` (ext via state) | ✅ ГОТОВ |
+| 10 | `_process_corpse_action` | 806 | combat/loot.py | — | `LootManager` (ext), `EntityStatus` (ext) | ✅ ГОТОВ |
+| 11 | `_process_monster_feeding` | 848 | monsters/feeding.py | — | `monster_group_members` (B1), `FeedManager.consume` (ext via instance) | ✅ ГОТОВ |
+| 12 | `_process_monster_rest` | 873 | monsters/rest.py | — | `monster_group_members` (B1), `MONSTER_HEALTH_REGEN_*` (constants, перенос) | ✅ ГОТОВ |
+| 13 | `_process_destroy_anomaly` | 914 | actions/destroy.py | — | `active_members` (B1/B2.1), `group_kit` (B1/B2.1), `group_leader` (B1/B2.1), `attempt_destroy_anomaly` (ext), `check_anomaly_contact` (ext), `apply_anomaly_damage` (ext), `set_unconscious_or_dead` (B2), `consume_item` (B1), `create_item` (B1), `give_artifact` (B2) | ✅ ГОТОВ |
+
+#### Дополнительно включённые (не в оригинальном плане, но вызовы → только вынесенные)
+
+**Примечание:** оригинальный план Батч 10 указал 13 методов, но перечислил только 6.
+Дополнительные 7 методов, не вызывающие `self._<не вынесенный>`, включены в фактический состав:
+
+| # | Метод | Причина включения |
+|---|-------|-------------------|
+| +1 | `_process_distress_signals` | 0 вызовов `self._xxx`, только `active_members` (B1) |
+| +2 | `_aid_distress_group` | 0 вызовов `self._xxx`, только `active_members`, `use_medkit_charge` (B2) |
+| +3 | `_sleep_tick` | 0 вызовов `self._xxx` |
+| +4 | `_rest_tick` / `_base_heal_tick` | взаимозависимы в одном батче |
+| +5 | `_research_tick` | 0 вызовов `self._xxx` |
+| +6 | `_exit_tick` | 0 вызовов `self._xxx` |
+| +7 | `_process_corpse_action` | 0 вызовов `self._xxx` |
+
+#### НЕ входят в Батч 10
+
+| Метод | Причина | Статус |
+|-------|---------|--------|
+| `_process_artifact_sales` | мёртвый код, вызовов 0 | ✅ техдолг (см. § "Мёртвый код" ниже) |
+| `_process_artifact_formations` | уже вынесен в anomalies/artifact.py? НЕТ — см. ниже | ⚠️ требует решения |
+| `_active_distress_for` | вызовы только внутри engine (внутри `_active_distress_for` вызовов self._xxx нет, но зависит от `self.state`) | ⚠️ требует решения |
+| `generate_world` | orchestrator, точка входа генерации мира | ✅ НЕ выносить |
+| `simulate_hour` | orchestrator, вызывает run_phase0-10 | ✅ НЕ выносить |
+| `get_state_summary` | сериализация/сводка | ✅ НЕ выносить |
+| `__init__`, `from_state`, `load`, `save` | lifecycle | ✅ НЕ выносить |
+
+> **Примечание по `_process_artifact_formations`:** метод на строке 1089, вызывает `emission_active` (B4) и `self.state.rng`. Вызывается из `phase02_environment.py:18`. **Не входит в Батч 10** — зависит от `self.state.artifacts` и `self.state.anomalies` (state mutations), но не вызывает других хелперов. Может быть вынесен в отдельный батч.
+>
+> **Примечание по `_active_distress_for`:** метод на строке 312, 0 вызовов `self._xxx`. **Не входит в Батч 10** — вспомогательный для `_aid_distress_group` (но сам не вызывается из фаз). Может быть вынесен вместе с #2.
+
+#### Константы, переносимые из engine → целевые модули
+
+| Константа | Значение | Целевой модуль |
+|-----------|----------|----------------|
+| `MONSTER_HEALTH_REGEN_PASSIVE` | `0.02` | monsters/rest.py |
+| `MONSTER_HEALTH_REGEN_REST` | `0.08` | monsters/rest.py |
+
+#### Коллекции/кэши: читает / пишет / обнуляет
+
+| Метод | Коллекция | Читает | Пишет | Обнуляет |
+|-------|-----------|--------|-------|----------|
+| `_process_monster_feeding` | `self._feeding_claims` | ✅ | — | — |
+| `_process_monster_rest` | `self._combat_monster_ids` | ✅ | — | — |
+| `_process_destroy_anomaly` | `self._combat_human_ids` | ✅ | — | — |
+| `_process_corpse_action` | `self._combat_human_ids` | ✅ | — | — |
+| `_base_heal_tick` | `self._home_cache` | ✅ | — | — |
+| `_check_monster_anomaly_contacts` | `self._moved_monster_ids` | ✅ | — | — |
+
+> Все перечисленные — **только чтение**. Мутаций и обнулений нет. Передача через `state` (чтение state.X).
+> Исключение: `_home_cache` — атрибут engine, передаётся явным параметром `home_cache` с дефолтом `None`.
+
+#### Вызывающие стороны (для обновления вызовов)
+
+**Фазы:**
+| Вызов | Файл:строка | Станет |
+|-------|-------------|--------|
+| `engine._process_distress_signals(hour)` | `phases/phase04_intentions.py:36` | `process_distress_signals(state, hour)` |
+| `engine._check_monster_anomaly_contacts(hour, is_night)` | `phases/phase06_detections.py:84` | `check_monster_anomaly_contacts(state, hour, is_night)` |
+| `engine._process_corpse_action(group, hour)` | `phases/phase07_actions.py:55` | `process_corpse_action(state, group, hour)` |
+| `engine._process_destroy_anomaly(group, hour, is_night)` | `phases/phase07_actions.py:61` | `process_destroy_anomaly(state, group, hour, is_night)` |
+| `engine._process_capture_monster(group, hour)` | `phases/phase07_actions.py:63` | `process_capture_monster(state, group, hour)` |
+| `engine._aid_distress_group(group, members, distress, hour)` | `phases/phase07_actions.py:105` | `aid_distress_group(state, group, members, distress, hour)` |
+| `engine._process_artifact_formations(ctx.hour)` | `phases/phase02_environment.py:18` | `process_artifact_formations(state, hour)` |
+
+**engine.py (self._xxx вызовы):**
+| Вызов | Строки | Станет |
+|-------|--------|--------|
+| `self._base_heal_tick(npc)` | 649 | `base_heal_tick(state, npc)` |
+| `self._rest_tick(npc)` | 633 (вызывает _base_heal_tick) | `rest_tick(state, npc)` |
+
+**Тесты:**
+| Вызов | Файл:строки | Станет |
+|-------|-------------|--------|
+| `engine._phase4_monster_intentions(hour)` | `tests/test_monster_integration.py:331,340,407,455,573` | `phase4_monster_intentions(state, hour)` |
+| `engine._process_monster_feeding(hour)` | `tests/test_monster_integration.py:419,548` | `process_monster_feeding(state, hour)` |
+| `engine._process_destroy_anomaly(group, hour, is_night)` | `tests/test_actions_integration.py:120,140` | `process_destroy_anomaly(state, group, hour, is_night)` |
+| `engine._process_capture_monster(group, hour)` | `tests/test_actions_integration.py:203,228` | `process_capture_monster(state, group, hour)` |
+| `engine._process_corpse_action(group, hour)` | `tests/test_items_loot.py:126` | `process_corpse_action(state, group, hour)` |
+| `engine._check_monster_anomaly_contacts(hour, is_night)` | `tests/test_balance.py:134,140`, `test_monster_integration.py:619` | `check_monster_anomaly_contacts(state, hour, is_night)` |
+| `engine._sleep_tick(npc)` | `tests/test_rest_trade.py:110` | `sleep_tick(state, npc)` |
+| `engine._process_distress_signals(hour)` | `tests/test_mechanics04.py:289` | `process_distress_signals(state, hour)` |
+| `engine._aid_distress_group(...)` | `tests/test_mechanics04.py:299` | `aid_distress_group(state, ...)` |
+
+**Ожидаемое уменьшение engine.py:** ~350 строк (13 методов × ~27 строк среднее)
+
+---
+
 ## 5. СЛАБО СВЯЗАННЫЕ КОМПОНЕНТЫ (техдолг)
 
 При корректном порядке батчей прямых зависимостей вперёд **нет**.
@@ -1341,7 +1453,7 @@ process_rest_exchanges:
 | Бой — планирование (батч 7) | 4 | ~210 |
 | Бой — результаты (батч 8) | 4 | ~130 |
 | Трейды/знания/рест (батч 9) | 14 | ~460 |
-| Действия/монстры/знания (батч 10) | 13 | ~230 |
+| Действия/монстры/знания (батч 10) | 13 | ~350 |
 | **ИТОГО** | **115** | **~1950** |
 
 ### Техдолг (ожидаемо — нет для чистых батчей)
