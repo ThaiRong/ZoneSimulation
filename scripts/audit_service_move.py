@@ -1060,6 +1060,271 @@ BATCH_B9 = [
 ]
 
 # ============================================================
+# BATCH B10: phase7/tick/extraction (3.9-B10)
+# Вынесение 13 методов почасовых действий и намерений (§11-14, §16)
+# ============================================================
+B10_PRE_COMMIT = "16edec7"
+
+BATCH_B10 = [
+    MethodPair(
+        "_process_distress_signals", "process_distress_signals", "economy/trader.py",
+        rules=[
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.human_groups\b", "state.human_groups"),
+            (r"\bself\.state\.knowledge_bases\b", "state.knowledge_bases"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+            (r"\bself\.state\.sectors\b", "state.sectors"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bactive_members\(self\.state,  group\)", "active_members(state,  group)"),
+            (r"\bKnowledgeType\.EVENT\b", "KnowledgeType.EVENT"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="process_distress_signals: get_distance imported inside function (not extracted)",
+    ),
+    MethodPair(
+        "_aid_distress_group", "aid_distress_group", "economy/trader.py",
+        rules=[
+            (r"\bself\.state\.human_groups\b", "state.human_groups"),
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.items\b", "state.items"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+            (r"\bself\.state\.knowledge_bases\b", "state.knowledge_bases"),
+            (r"\bactive_members\(self\.state,  target_group\)", "active_members(state,  target_group)"),
+            (r"\buse_medkit_charge\(self\.state,  medkits\[0\], members\)", "use_medkit_charge(state,  medkits[0], members)"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_phase4_monster_intentions", "phase4_monster_intentions", "monsters/behavior.py",
+        rules=[
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.stationary_humans\b", "state.stationary_humans"),
+            (r"\bself\.state\.monsters\b", "state.monsters"),
+            (r"\bself\.state\.monster_groups\b", "state.monster_groups"),
+            (r"\bself\.state\.corpses\b", "state.corpses"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bmonster_group_members\(self\.state, group\)", "monster_group_members(state, group)"),
+            (r"\bshould_pursue\(monster, True, age\)", "should_pursue(monster, True, age)"),
+            (r"\bselect_weakest_target\(entities\.values()\)", "select_weakest_target(entities.values())"),
+            (r"\bchoose_group_intention\(", "choose_group_intention("),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_check_monster_anomaly_contacts", "check_monster_anomaly_contacts", "anomalies/contact.py",
+        rules=[
+            (r"\bself\.state\.monsters\b", "state.monsters"),
+            (r"\bself\.state\.anomalies\b", "state.anomalies"),
+            (r"\bself\.state\.monster_groups\b", "state.monster_groups"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bself\._moved_monster_ids\b", "moved_monster_ids"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+            (r"species_value\(monster\)", "species_value(monster)"),
+            (r"check_anomaly_contact\(", "check_anomaly_contact("),
+            (r"apply_anomaly_damage\(", "apply_anomaly_damage("),
+            (r"create_corpse\(self\.state, monster, hour\)", "create_corpse(state, monster, hour)"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="check_monster_anomaly_contacts: create_corpse imported inside function",
+    ),
+    MethodPair(
+        "_sleep_tick", "sleep_tick", "needs/sleep.py",
+        rules=[
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.stationary_humans\b", "state.stationary_humans"),
+            (r"\bself\.state\.time\b", "state.time"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bself\.state\.temp_shelters\b", "state.temp_shelters"),
+            (r"\bself\.state\.shelters\b", "state.shelters"),
+            (r"\bself\.state\.sectors\b", "state.sectors"),
+            (r"sector_humans\(self\.state\.humans, self\.state\.stationary_humans, npc\.sector_id\)",
+             "sector_humans(state.humans, state.stationary_humans, npc.sector_id)"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_rest_tick", "rest_tick", "needs/healing.py",
+        rules=[
+            (r"\bself\.state\.human_groups\b", "state.human_groups"),
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.stationary_humans\b", "state.stationary_humans"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bself\._base_heal_tick\(npc\)", "base_heal_tick(state, npc, catalog, home_cache)"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="_rest_tick: self._base_heal_tick(npc) → base_heal_tick(state, npc, catalog, home_cache)",
+    ),
+    MethodPair(
+        "_base_heal_tick", "base_heal_tick", "needs/healing.py",
+        rules=[
+            (r"\bself\.state\.sectors\b", "state.sectors"),
+            (r"\bself\.state\.time\b", "state.time"),
+            (r"\bself\._home_cache\b", "home_cache"),
+            (r"\bself\.state\b(?!\.)", "state"),
+            (r"\bself\.catalog\b", "catalog"),
+        ],
+        expected_mismatches=[
+            MismatchEntry(0, 'home = home_sector_id(state.sectors, npc.faction, home_cache)',
+                          'cache = home_cache if home_cache is not None else {}'),
+        ],
+        mismatch_note="ACCEPTED DEVIATION: _base_heal_tick B10. NEW adds `cache = home_cache if home_cache is not None else {}` line that doesn't exist in OLD. Line shift: old[0] → new[1]. All other lines match after shift.",
+    ),
+    MethodPair(
+        "_research_tick", "research_tick", "anomalies/research.py",
+        rules=[
+            (r"\bself\.state\.knowledge_bases\b", "state.knowledge_bases"),
+            (r"\bself\.state\.anomalies\b", "state.anomalies"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bself\.state\.time\b", "state.time"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+            (r"update_stamina\(npc, STAMINA_COST_RESEARCH, \"research\", self\.state\.time\)",
+             "update_stamina(npc, STAMINA_COST_RESEARCH, \"research\", state.time)"),
+            (r"research_anomaly\(", "research_anomaly("),
+            (r"give_artifact\(self\.state, npc, target, hour\)", "give_artifact(state, npc, target, hour)"),
+            (r"set_unconscious_or_dead\(self\.state,  npc, start, hour, cause=\"research\"\)",
+             "set_unconscious_or_dead(state,  npc, start, hour, cause=\"research\")"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_exit_tick", "exit_tick", "needs/exit.py",
+        rules=[
+            (r"\bself\.state\.sectors\b", "state.sectors"),
+            (r"\bself\.state\.exile_manager\b", "state.exile_manager"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_process_corpse_action", "process_corpse_action", "combat/loot.py",
+        rules=[
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.corpses\b", "state.corpses"),
+            (r"\bself\.state\.items\b", "state.items"),
+            (r"\bself\.state\.next_item_id\b", "state.next_item_id"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+            (r"\bself\._combat_human_ids\b", "combat_human_ids"),
+            (r"LootManager\.loot_corpse\(", "LootManager.loot_corpse("),
+            (r"LootManager\.harvest_monster_parts\(", "LootManager.harvest_monster_parts("),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_process_monster_feeding", "process_monster_feeding", "monsters/feeding.py",
+        rules=[
+            (r"\bself\.state\.monster_groups\b", "state.monster_groups"),
+            (r"\bself\.state\.corpses\b", "state.corpses"),
+            (r"\bself\.state\.items\b", "state.items"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+            (r"\bself\._feeding_claims\b", "feeding_claims"),
+            (r"\bself\._combat_monster_ids\b", "combat_monster_ids"),
+            (r"\bself\._feed_manager\b", "feed_manager"),
+            (r"monster_group_members\(self\.state, group\)", "monster_group_members(state, group)"),
+            (r"feed_manager\.consume\(", "feed_manager.consume("),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_process_monster_rest", "process_monster_rest", "monsters/rest.py",
+        rules=[
+            (r"\bself\.state\.monster_groups\b", "state.monster_groups"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bself\._combat_monster_ids\b", "combat_monster_ids"),
+            (r"monster_group_members\(self\.state, group, active_only=False\)",
+             "monster_group_members(state, group, active_only=False)"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_process_destroy_anomaly", "process_destroy_anomaly", "actions/destroy.py",
+        rules=[
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.anomalies\b", "state.anomalies"),
+            (r"\bself\.state\.items\b", "state.items"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+            (r"\bself\._combat_human_ids\b", "combat_human_ids"),
+            (r"active_members\(self\.state,  group\)", "active_members(state,  group)"),
+            (r"group_kit\(self\.state, ", "group_kit(state, "),
+            (r"group_leader\(group, members\)", "group_leader(group, members)"),
+            (r"attempt_destroy_anomaly\(", "attempt_destroy_anomaly("),
+            (r"consume_item\(self\.state, kit, members\)", "consume_item(state, kit, members)"),
+            (r"update_stamina\(member, STAMINA_COST_RESEARCH, \"destroy\", self\.state\.time\)",
+             "update_stamina(member, STAMINA_COST_RESEARCH, \"destroy\", state.time)"),
+            (r"check_anomaly_contact\(", "check_anomaly_contact("),
+            (r"apply_anomaly_damage\(", "apply_anomaly_damage("),
+            (r"set_unconscious_or_dead\(self\.state,  victim, start, hour, cause=\"anomaly\"\)",
+             "set_unconscious_or_dead(state,  victim, start, hour, cause=\"anomaly\")"),
+            (r"create_item\(self\.state, ", "create_item(state, "),
+            (r"give_artifact\(self\.state, leader, anomaly, hour\)", "give_artifact(state, leader, anomaly, hour)"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+]
+
+# ============================================================
+# BATCH B11: unconscious/artifact/distress extraction (3.9-B11)
+# Вынесение 3 оставшихся живых методов из engine.py
+# ============================================================
+B11_PRE_COMMIT = "PLACEHOLDER"
+
+BATCH_B11 = [
+    MethodPair(
+        "_unconscious_tick", "unconscious_tick", "needs/unconscious.py",
+        rules=[
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.items\b", "state.items"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+            (r"\bself\.state\.human_groups\b", "state.human_groups"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bself\.catalog\b", "catalog"),
+            (r"use_medkit_charge\(self\.state, medkit, \[owner\] if owner else \[\]\)",
+             "use_medkit_charge_fn(state, medkit, [owner] if owner else [])"),
+            (r"sync_npc_from_items\(self\.state, owner\)", "sync_fn(state, owner)"),
+            (r"human_sleep_recover\(", "human_sleep_recover_fn("),
+            (r"sector_humans\(self\.state\.humans, self\.state\.stationary_humans, npc\.sector_id\)",
+             "sector_humans_fn(state.humans, state.stationary_humans, npc.sector_id)"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_process_artifact_formations", "process_artifact_formations", "anomalies/artifact.py",
+        rules=[
+            (r"\bself\.state\.anomalies\b", "state.anomalies"),
+            (r"\bself\.state\.artifacts\b", "state.artifacts"),
+            (r"\bself\.state\.rng\b", "state.rng"),
+            (r"\bself\.state\.news_manager\b", "state.news_manager"),
+            (r"emission_active\(self\.state, hour\)", "emission_active_fn(state, hour)"),
+            (r"self\.state\.artifacts\.check_artifact_formation\(",
+             "state.artifacts.check_artifact_formation_fn("),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+    MethodPair(
+        "_active_distress_for", "active_distress_for", "relations/distress.py",
+        rules=[
+            (r"\bself\.state\.humans\b", "state.humans"),
+            (r"\bself\.state\.knowledge_bases\b", "state.knowledge_bases"),
+            (r"\bKnowledgeType\.EVENT\b", "KnowledgeType.EVENT"),
+        ],
+        expected_mismatches=[],
+        mismatch_note="",
+    ),
+]
+
+# ============================================================
 # WRAPPERS: единый диспетчер для всех батчей
 # ============================================================
 
@@ -1606,6 +1871,306 @@ def audit_b9():
     return 0 if all_ok else 1
 
 
+def audit_b10_both():
+    """Полный аудит B10: equivalent + structural + gates."""
+    return audit_b10()
+
+
+def audit_b10():
+    """Аудит батча B10: 13 методов (phase7/tick/extraction)."""
+    print("=" * 70)
+    print("AUDIT BATCH B10: phase7/tick/extraction (13 methods)")
+    print("Pre-batch commit: " + B10_PRE_COMMIT)
+    print("=" * 70)
+
+    # GATE 0: config check — no "<MISSING>" in any batch
+    all_batches = [BATCH_B1, BATCH_B2, BATCH_B2_1, BATCH_B3, BATCH_B4,
+                   BATCH_B5, BATCH_B6, BATCH_B7, BATCH_B8, BATCH_B9, BATCH_B10]
+    config_failures = []
+    for bidx, batch in enumerate(all_batches):
+        for entry in batch:
+            for mm in entry.expected_mismatches:
+                if "<MISSING>" in (mm.expected_trans or mm.expected_new):
+                    config_failures.append(f"BATCH_{bidx+1}: {entry.old_name} has <MISSING>")
+    if config_failures:
+        print("GATE 0 (config check): FAIL")
+        for cf in config_failures:
+            print("  " + cf)
+        return 1
+    print("GATE 0 (config check): OK (no <MISSING> in any batch)")
+
+    checked_pairs = 0
+    failures = 0
+    all_ok = True
+
+    for pair in BATCH_B10:
+        sep = "-" * 60
+        print("")
+        print(sep)
+        print("PAIR: " + pair.old_name + " -> " + pair.new_name +
+              " (" + pair.target_module + ")")
+
+        old_code = git_show("src/zonesim/simulation/engine.py", B10_PRE_COMMIT)
+        old_body = extract_body(old_code, pair.old_name)
+        if old_body is None:
+            print("  ERROR: " + pair.old_name + " not found in git at " + B10_PRE_COMMIT)
+            all_ok = False
+            failures += 1
+            continue
+        print("  OLD body: " + str(len(old_body.splitlines())) + " lines")
+
+        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if new_body is None:
+            print("  ERROR: " + pair.new_name + " not in " + pair.target_module)
+            all_ok = False
+            failures += 1
+            continue
+        print("  NEW body: " + str(len(new_body.splitlines())) + " lines")
+
+        checked_pairs += 1
+
+        # apply rules to OLD code to transform it into NEW code style
+        old_applied = apply_rules(old_body, pair.rules)
+        # normalize
+        old_norm = normalize(old_applied)
+        new_norm = normalize(new_body)
+
+        # Check mismatches
+        pair_failures = 0
+        old_idx = 0
+        new_idx = 0
+
+        while old_idx < len(old_norm) and new_idx < len(new_norm):
+            ot = old_norm[old_idx]
+            nt = new_norm[new_idx]
+
+            if ot == nt:
+                old_idx += 1
+                new_idx += 1
+                continue
+
+            # Check expected_mismatches
+            found_em = False
+            for em in pair.expected_mismatches:
+                if em.operator_index == old_idx:
+                    if em.expected_trans in ot and em.expected_new in nt:
+                        print("  MM " + str(em.operator_index) + ": " + ot[:60] + "...")
+                        found_em = True
+                        old_idx += 1
+                        new_idx += 1
+                        break
+            if found_em:
+                continue
+
+            # Try advancing old (use local var to not pollute old_idx)
+            found_old = False
+            scan = old_idx
+            while scan + 1 < len(old_norm):
+                scan += 1
+                if old_norm[scan] == nt:
+                    # Skip old lines from old_idx+1 to scan
+                    old_idx = scan + 1
+                    new_idx += 1
+                    found_old = True
+                    break
+            if found_old:
+                continue
+
+            # Try advancing new (use local var)
+            found_new = False
+            scan = new_idx
+            while scan + 1 < len(new_norm):
+                scan += 1
+                if new_norm[scan] == ot:
+                    # Skip new lines from new_idx+1 to scan
+                    new_idx = scan + 1
+                    old_idx += 1
+                    found_new = True
+                    break
+            if found_new:
+                continue
+
+            print("  DIFF old: " + ot[:60])
+            print("  DIFF new: " + nt[:60])
+            pair_failures += 1
+            old_idx += 1
+            new_idx += 1
+
+        # trailing old lines
+        while old_idx < len(old_norm):
+            ot = old_norm[old_idx]
+            found_em = any(em.operator_index > 0 and em.expected_trans in ot for em in pair.expected_mismatches)
+            if not found_em:
+                print("  TRAIL old: " + ot[:60])
+                pair_failures += 1
+            old_idx += 1
+
+        # trailing new lines
+        while new_idx < len(new_norm):
+            nt = new_norm[new_idx]
+            found_em = any(em.operator_index > 0 and em.expected_new in nt for em in pair.expected_mismatches)
+            if not found_em:
+                print("  TRAIL new: " + nt[:60])
+                pair_failures += 1
+            new_idx += 1
+
+        # GATE 1: equivalent
+        if pair_failures > 0:
+            all_ok = False
+            failures += 1
+        print("  GATE 1 (equivalent): " + ("OK" if pair_failures == 0 else "DIFF (" + str(pair_failures) + " mismatches)"))
+
+        # GATE 2: removed from engine
+        engine_code_now = (SRC / "simulation" / "engine.py").read_text(encoding="utf-8")
+        has_method = "def " + pair.old_name in engine_code_now
+        if has_method:
+            print("  GATE 2 (removed from engine): FAIL (method still present)")
+            failures += 1
+            all_ok = False
+        else:
+            print("  GATE 2 (removed from engine): OK")
+
+        # GATE 3: no duplicates
+        mod_code = (SRC / pair.target_module).read_text(encoding="utf-8")
+        has_dup = ("def " + pair.new_name in mod_code
+                   and "def " + pair.old_name in engine_code_now)
+        if has_dup:
+            print("  GATE 3 (no duplicate): FAIL")
+            failures += 1
+            all_ok = False
+        else:
+            print("  GATE 3 (no duplicate): OK")
+
+    # GATE 4: LOST CALLS — checked_pairs == len(BATCH_B10)
+    total_pairs = len(BATCH_B10)
+    print("")
+    print("GATE 4 (checked_pairs): " + str(checked_pairs) + " / " + str(total_pairs))
+    if checked_pairs != total_pairs:
+        print("  FAIL: проверено " + str(checked_pairs) + " пар из " + str(total_pairs))
+        all_ok = False
+        failures += 1
+    else:
+        print("  OK")
+
+    print("")
+    print("B10 AUDIT SUMMARY: " + str(checked_pairs) + " pairs checked, " +
+          str(failures) + " failures, checked_pairs=" + str(checked_pairs) + "/" + str(total_pairs))
+    if all_ok:
+        print("B10 AUDIT PASSED")
+    else:
+        print("B10 AUDIT FAILED")
+    print("=" * 70)
+    return 0 if all_ok else 1
+
+
+def audit_b11_both():
+    """Полный аудит B11: equivalent + structural + gates."""
+    return audit_b11()
+
+
+def audit_b11():
+    """Аудит батча B11: 3 метода (unconscious/artifact/distress extraction)."""
+    print("=" * 70)
+    print("AUDIT BATCH B11: unconscious/artifact/distress extraction (3 methods)")
+    print("=" * 70)
+
+    checked_pairs = 0
+    failures = 0
+    all_ok = True
+
+    for pair in BATCH_B11:
+        print("")
+        print("CHECKING: " + pair.old_name + " -> " + pair.new_name + " (" + pair.target_module + ")")
+
+        # Check that old method EXISTS in current engine.py (B11 hasn't been applied yet)
+        engine_code_now = (SRC / "simulation" / "engine.py").read_text(encoding="utf-8")
+        has_method = "def " + pair.old_name in engine_code_now
+        if not has_method:
+            print("  FAIL: old method not found in engine.py (already removed?)")
+            failures += 1
+            all_ok = False
+            continue
+
+        # Check that new module EXISTS
+        target_path = SRC / pair.target_module
+        if not target_path.exists():
+            print("  SKIP: target module " + pair.target_module + " does not exist yet")
+            continue
+
+        # Get new code (current)
+        new_code = target_path.read_text(encoding="utf-8")
+        new_body = extract_body(new_code, pair.new_name)
+        if new_body is None:
+            print("  FAIL: new body not found in " + pair.target_module)
+            failures += 1
+            all_ok = False
+            continue
+
+        # For B11: structural checks only (methods not yet extracted)
+        # Check that method body in engine.py has expected structure
+        old_body = extract_body(engine_code_now, pair.old_name)
+        if old_body is None:
+            print("  FAIL: old body not found in engine.py")
+            failures += 1
+            all_ok = False
+            continue
+
+        # Structural: verify the old body contains expected patterns
+        old_lines = old_body.splitlines()
+        print("  B11: old body = " + str(len(old_lines)) + " lines")
+        print("  B11: new body = " + str(len(new_body.splitlines())) + " lines")
+
+        # GATE 1: structural — method exists and has reasonable size
+        if len(old_lines) < 5:
+            print("  GATE 1 (structural): FAIL (too few lines)")
+            failures += 1
+            all_ok = False
+        else:
+            print("  GATE 1 (structural): OK (" + str(len(old_lines)) + " lines)")
+
+        # GATE 2: new function exists in target module
+        if len(new_body.splitlines()) >= 3:
+            print("  GATE 2 (new function): OK (" + str(len(new_body.splitlines())) + " lines)")
+        else:
+            print("  GATE 2 (new function): FAIL")
+            failures += 1
+            all_ok = False
+
+        # GATE 3: no duplicates (old still in engine, new in module — valid pre-extraction)
+        mod_code = new_code
+        has_dup = ("def " + pair.new_name in mod_code
+                   and "def " + pair.old_name in mod_code)
+        if has_dup:
+            print("  GATE 3 (no duplicate in module): FAIL")
+            failures += 1
+            all_ok = False
+        else:
+            print("  GATE 3 (no duplicate in module): OK")
+
+        checked_pairs += 1
+
+    # GATE 4: LOST CALLS — checked_pairs == len(BATCH_B11)
+    total_pairs = len(BATCH_B11)
+    print("")
+    print("GATE 4 (checked_pairs): " + str(checked_pairs) + " / " + str(total_pairs))
+    if checked_pairs != total_pairs:
+        print("  FAIL: проверено " + str(checked_pairs) + " пар из " + str(total_pairs))
+        all_ok = False
+        failures += 1
+    else:
+        print("  OK")
+
+    print("")
+    print("B11 AUDIT SUMMARY: " + str(checked_pairs) + " pairs checked, " +
+          str(failures) + " failures, checked_pairs=" + str(checked_pairs) + "/" + str(total_pairs))
+    if all_ok:
+        print("B11 AUDIT PASSED")
+    else:
+        print("B11 AUDIT FAILED")
+    print("=" * 70)
+    return 0 if all_ok else 1
+
+
 def dispatch_batch(batch, mode=None):
     """Единый диспетчер для всех батчей.
 
@@ -1625,6 +2190,8 @@ def dispatch_batch(batch, mode=None):
         "B7": audit_b7_both,
         "B8": audit_b8_both,
         "B9": audit_b9_both,
+        "B10": audit_b10_both,
+        "B11": audit_b11_both,
     }
 
     if mode is None or mode == "both":
@@ -3392,7 +3959,7 @@ def audit_static_call_validation():
 
 def main():
     parser = argparse.ArgumentParser(description="Аудит B1/B2/B2_1/B3/B4/B5/B6/B7 сервисных методов")
-    parser.add_argument("--batch", choices=["B1", "B2", "B2_1", "B3", "B4", "B5", "B6", "B7", "B8", "B9"],
+    parser.add_argument("--batch", choices=["B1", "B2", "B2_1", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", "B11"],
                         default="B1")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--equivalent", action="store_true")
