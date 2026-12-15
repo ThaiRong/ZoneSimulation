@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from zonesim.world.entity import EntityStatus
 from zonesim.world.item import ItemType, consume_item, create_item
 from zonesim.monsters.behavior import species_value
-from zonesim.world.groups import active_members, group_kit, monster_group_members
+from zonesim.world.groups import active_members, group_kit, group_leader, monster_group_members
 from zonesim.needs.sleep import update_stamina, STAMINA_COST_RESEARCH
 from zonesim.combat.results import set_unconscious_or_dead
 from zonesim.economy.trade import CaptureManager

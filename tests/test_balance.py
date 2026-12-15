@@ -132,13 +132,13 @@ class TestMonsterAnomalySense:
         """Территориальный хищник (+25) избегает; бросок 50 < 75."""
         engine = SimulationEngine(seed=42)
         monster = self._setup(engine, MonsterSpecies.TERRITORIAL_PREDATOR)
-        check_monster_anomaly_contacts(engine.state, engine.state.time.hour, is_night=False, engine._moved_monster_ids)
+        check_monster_anomaly_contacts(engine.state, engine.state.time.hour, is_night=False, moved_monster_ids=engine._moved_monster_ids)
         assert monster.health == 100
 
     def test_large_migrator_has_no_bonus(self):
         engine = SimulationEngine(seed=42)
         monster = self._setup(engine, MonsterSpecies.LARGE_MIGRATOR)
-        check_monster_anomaly_contacts(engine.state, engine.state.time.hour, is_night=False, engine._moved_monster_ids)
+        check_monster_anomaly_contacts(engine.state, engine.state.time.hour, is_night=False, moved_monster_ids=engine._moved_monster_ids)
         assert monster.health < 100
 
 

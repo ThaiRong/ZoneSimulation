@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from zonesim.world.item import ItemType
 from zonesim.anomalies.core import AnomalyStatus
 from zonesim.world.item import consume_item, create_item
-from zonesim.world.groups import active_members, group_kit, monster_group_members
+from zonesim.world.groups import active_members, group_kit, group_leader, monster_group_members
 from zonesim.needs.sleep import update_stamina, STAMINA_COST_RESEARCH
 from zonesim.anomalies.damage import apply_anomaly_damage, check_anomaly_contact
 from zonesim.anomalies.destroy import attempt_destroy_anomaly, get_anomaly_parts_after_destruction
