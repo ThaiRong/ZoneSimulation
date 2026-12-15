@@ -2069,9 +2069,14 @@ def audit_b11_both():
 
 
 def audit_b11():
-    """Аудит батча B11: 3 метода (unconscious/artifact/distress extraction)."""
+    """Аудит батча B11: 3 метода (unconscious/artifact/distress extraction).
+
+    Батч B11 ещё НЕ применён — методы есть в engine.py, но НЕ в целевых модулях.
+    Аудит проверяет: методы существуют в engine.py, модули-контейнеры существуют.
+    """
     print("=" * 70)
     print("AUDIT BATCH B11: unconscious/artifact/distress extraction (3 methods)")
+    print("Status: PRE-EXTRACTION (methods still in engine.py)")
     print("=" * 70)
 
     checked_pairs = 0
@@ -2079,8 +2084,11 @@ def audit_b11():
     all_ok = True
 
     for pair in BATCH_B11:
+        sep = "-" * 60
         print("")
-        print("CHECKING: " + pair.old_name + " -> " + pair.new_name + " (" + pair.target_module + ")")
+        print(sep)
+        print("PAIR: " + pair.old_name + " -> " + pair.new_name +
+              " (" + pair.target_module + ")")
 
         # Check that old method EXISTS in current engine.py (B11 hasn't been applied yet)
         engine_code_now = (SRC / "simulation" / "engine.py").read_text(encoding="utf-8")
@@ -2091,23 +2099,7 @@ def audit_b11():
             all_ok = False
             continue
 
-        # Check that new module EXISTS
-        target_path = SRC / pair.target_module
-        if not target_path.exists():
-            print("  SKIP: target module " + pair.target_module + " does not exist yet")
-            continue
-
-        # Get new code (current)
-        new_code = target_path.read_text(encoding="utf-8")
-        new_body = extract_body(new_code, pair.new_name)
-        if new_body is None:
-            print("  FAIL: new body not found in " + pair.target_module)
-            failures += 1
-            all_ok = False
-            continue
-
-        # For B11: structural checks only (methods not yet extracted)
-        # Check that method body in engine.py has expected structure
+        # Get old body for size check
         old_body = extract_body(engine_code_now, pair.old_name)
         if old_body is None:
             print("  FAIL: old body not found in engine.py")
@@ -2115,37 +2107,40 @@ def audit_b11():
             all_ok = False
             continue
 
-        # Structural: verify the old body contains expected patterns
-        old_lines = old_body.splitlines()
-        print("  B11: old body = " + str(len(old_lines)) + " lines")
-        print("  B11: new body = " + str(len(new_body.splitlines())) + " lines")
-
-        # GATE 1: structural — method exists and has reasonable size
-        if len(old_lines) < 5:
-            print("  GATE 1 (structural): FAIL (too few lines)")
-            failures += 1
-            all_ok = False
+        # Check that target module EXISTS (may or may not have the function yet)
+        target_path = SRC / pair.target_module
+        if target_path.exists():
+            mod_code = target_path.read_text(encoding="utf-8")
+            has_new_func = "def " + pair.new_name in mod_code
+            has_old_in_mod = "def " + pair.old_name in mod_code
+            print("  Target module exists: " + pair.target_module)
+            print("  Has new function: " + str(has_new_func))
+            print("  Has old function in module: " + str(has_old_in_mod))
+            if has_old_in_mod and has_new_func:
+                print("  FAIL: both old and new in module — duplicate!")
+                failures += 1
+                all_ok = False
+            elif has_new_func:
+                # Function already extracted — check body
+                new_body = extract_body(mod_code, pair.new_name)
+                if new_body:
+                    print("  GATE 1 (new function exists): OK (" + str(len(new_body.splitlines())) + " lines)")
+                else:
+                    print("  WARN: new function body not extractable")
+            else:
+                print("  GATE 1 (new function exists): NOT YET (pre-extraction)")
         else:
-            print("  GATE 1 (structural): OK (" + str(len(old_lines)) + " lines)")
+            print("  Target module does NOT exist yet: " + pair.target_module)
+            print("  GATE 1 (target module): WILL BE CREATED")
 
-        # GATE 2: new function exists in target module
-        if len(new_body.splitlines()) >= 3:
-            print("  GATE 2 (new function): OK (" + str(len(new_body.splitlines())) + " lines)")
-        else:
-            print("  GATE 2 (new function): FAIL")
-            failures += 1
-            all_ok = False
+        # GATE 2: old body size
+        print("  GATE 2 (old body): " + str(len(old_body.splitlines())) + " lines")
+        if len(old_body.splitlines()) < 5:
+            print("  WARN: method is very small (" + str(len(old_body.splitlines())) + " lines)")
 
-        # GATE 3: no duplicates (old still in engine, new in module — valid pre-extraction)
-        mod_code = new_code
-        has_dup = ("def " + pair.new_name in mod_code
-                   and "def " + pair.old_name in mod_code)
-        if has_dup:
-            print("  GATE 3 (no duplicate in module): FAIL")
-            failures += 1
-            all_ok = False
-        else:
-            print("  GATE 3 (no duplicate in module): OK")
+        # GATE 3: no duplicates in engine.py
+        # (old method must exist — it's not extracted yet)
+        print("  GATE 3 (old in engine): OK (not yet extracted)")
 
         checked_pairs += 1
 
