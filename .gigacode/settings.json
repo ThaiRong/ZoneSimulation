@@ -50,7 +50,9 @@
       "Bash($env:pythonioencoding=\"utf-8\")",
       "Bash(tee-object *)",
       "Bash(echo *)",
-      "Bash(out-file *)"
+      "Bash(out-file *)",
+      "Bash(taskkill *)",
+      "Bash(ping *)"
     ]
   },
   "$version": 3
