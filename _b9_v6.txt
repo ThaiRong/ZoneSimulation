@@ -1,0 +1,133 @@
+
+======================================================================
+DISPATCH: batch=B9 mode=FULL (equivalent + structural + gates)
+======================================================================
+======================================================================
+AUDIT BATCH B9: trader/rest/knowledge extraction (13 methods)
+Pre-batch commit: bfb9967
+======================================================================
+  CONFIG: no '<MISSING>' in expected_trans or expected_new — OK
+
+EXTRA CHECK: _known_anomaly_sectors removal
+  OK: _known_anomaly_sectors removed from engine.py
+  OK: no calls to _known_anomaly_sectors
+  OK: known_anomaly_sectors exists in ai/intentions.py
+  OK: known_anomaly_sectors is inline kb-lookup implementation
+  EXTRA CHECK: _known_anomaly_sectors removal — ALL OK
+
+------------------------------------------------------------
+PAIR: _schedule_conditional_trader -> schedule_conditional_trader (economy/trader.py)
+  OLD body: 5 lines
+  NEW body: 5 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+------------------------------------------------------------
+PAIR: _process_conditional_trader_schedule -> process_conditional_trader_schedule (economy/trader.py)
+  OLD body: 22 lines
+  NEW body: 19 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+------------------------------------------------------------
+PAIR: _broadcast_conditional_trader_info -> broadcast_conditional_trader_info (economy/trader.py)
+  OLD body: 32 lines
+  NEW body: 32 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+------------------------------------------------------------
+PAIR: _spawn_conditional_trader -> spawn_conditional_trader (economy/trader.py)
+  OLD body: 33 lines
+  NEW body: 30 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+------------------------------------------------------------
+PAIR: _expire_conditional_trader_if_expired -> expire_conditional_trader_if_expired (economy/trader.py)
+  OLD body: 35 lines
+  NEW body: 33 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+------------------------------------------------------------
+PAIR: _find_trader_for_item -> find_trader_for_item (economy/trader.py)
+  OLD body: 4 lines
+  NEW body: 4 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+------------------------------------------------------------
+PAIR: _purchase_plan -> purchase_plan (economy/trader.py)
+  OLD body: 77 lines
+  NEW body: 78 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+------------------------------------------------------------
+PAIR: _process_rest_trade -> process_rest_trade (economy/trader.py)
+  OLD body: 37 lines
+  NEW body: 40 lines
+  MM1: TRANS: members = active_members_fn(state,  group) | NEW: members = active_members_fn(state, group)
+  MM2: TRANS: rest_heal_fn(state,  group, members) | NEW: rest_heal_fn(state, group, members)
+  MM3: TRANS: sell_loot_fn(state,  leader, trader) | NEW: sell_loot_fn(state, leader, trader)
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+------------------------------------------------------------
+PAIR: _process_rest_exchanges -> process_rest_exchanges (economy/trader.py)
+  OLD body: 29 lines
+  NEW body: 29 lines
+  MM1: TRANS: log_relation_change_fn(state, hour, first_faction, second_faction, delta, evt.id) | NEW: log_relation_change(state, hour, first_faction, second_faction, delta, evt.id)
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+------------------------------------------------------------
+PAIR: _exchange_knowledge -> exchange_knowledge (economy/trader.py)
+  OLD body: 18 lines
+  NEW body: 18 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+------------------------------------------------------------
+PAIR: _barter_groups -> barter_groups (economy/trader.py)
+  OLD body: 33 lines
+  NEW body: 33 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+------------------------------------------------------------
+PAIR: _save_relation_snapshot -> save_relation_snapshot (relations/snapshot.py)
+  OLD body: 5 lines
+  NEW body: 5 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+------------------------------------------------------------
+PAIR: _process_daily_export -> process_daily_export (economy/export.py)
+  OLD body: 41 lines
+  NEW body: 41 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+GATE 4 (checked_pairs): 13 / 13
+  OK
+
+GATE 5 (fail-on-miss): OK
+
+B9 AUDIT SUMMARY: 13 pairs checked, 0 failures, checked_pairs=13/13
+B9 AUDIT PASSED
+======================================================================

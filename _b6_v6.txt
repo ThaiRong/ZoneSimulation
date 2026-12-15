@@ -1,0 +1,51 @@
+
+======================================================================
+DISPATCH: batch=B6 mode=FULL (equivalent + structural + gates)
+======================================================================
+======================================================================
+AUDIT BATCH B6: Movement (apply_human_move, check_blocked_trails, move_monster_groups)
+Pre-batch commit: b359ed8
+======================================================================
+
+------------------------------------------------------------
+PAIR: _apply_human_move -> apply_human_move (actions/movement.py)
+  OLD body: 17 lines
+  NEW body: 21 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+------------------------------------------------------------
+PAIR: _check_blocked_trails -> check_blocked_trails (world/trails.py)
+  OLD body: 52 lines
+  NEW body: 57 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+------------------------------------------------------------
+PAIR: _move_monster_groups -> move_monster_groups (monsters/movement.py)
+  OLD body: 69 lines
+  NEW body: 75 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+
+GATE 4 (lost calls): checked_pairs=3 / 3
+  OK
+
+======================================================================
+STATIC CALL VALIDATION: no calls to removed methods
+======================================================================
+  Checking src/zonesim/simulation/engine.py:
+  Все вызовы валидны: OK
+
+======================================================================
+STATIC CALL VALIDATION: 0 failures
+STATIC CALL VALIDATION PASSED
+======================================================================
+
+B6 AUDIT SUMMARY: 3 pairs checked, 0 failures
+checked_pairs=3 / 3
+B6 AUDIT PASSED
+======================================================================

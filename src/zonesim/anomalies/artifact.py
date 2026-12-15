@@ -7,6 +7,7 @@ from typing import Any
 
 from zonesim.anomalies.core import Anomaly, AnomalyStatus, AnomalyType
 from zonesim.core.time import SeededRNG
+from zonesim.anomalies.emission import emission_active, EMISSION_ARTIFACT_ACCELERATION
 
 
 @dataclass
@@ -127,3 +128,28 @@ class ArtifactManager:
 
     def get_active_artifacts(self) -> list[dict]:
         return [a.to_dict() for a in self.artifacts if a.discovered]
+
+
+def process_artifact_formations(state, hour):
+    """Формирование артефактов — Фаза 2: Окружающая среда. (§12.5)"""
+    # Формирование артефактов; во время выброса — с ускорением (§12.7)
+    acceleration = (
+        EMISSION_ARTIFACT_ACCELERATION if emission_active(state, hour) else 1
+    )
+    for anomaly in state.anomalies.values():
+        if anomaly.status == AnomalyStatus.ACTIVE:
+            artifact_result = state.artifacts.check_artifact_formation(
+                anomaly, hour, rng=state.rng, acceleration=acceleration,
+            )
+            if artifact_result["formed"]:
+                state.news_manager.create_event(
+                    hour=hour,
+                    minute=0,
+                    sector_id=anomaly.sector_id,
+                    event_type="artifact_form",
+                    participants=[],
+                    result="formed",
+                    importance=40,
+                    summary=f"Артефакт {artifact_result['rarity']} сформировался",
+                    details=artifact_result,
+                )

@@ -29,6 +29,7 @@ from zonesim.world.shelter import shelter_targets
 from zonesim.world.trails import trail_set
 from zonesim.actions.movement import walk, apply_human_move
 from zonesim.monsters.movement import move_monster_groups
+from zonesim.relations.distress import active_distress_for
 
 
 def run_phase5_movement(ctx: SimulationContext) -> None:
@@ -91,7 +92,7 @@ def run_phase5_movement(ctx: SimulationContext) -> None:
             if home is not None and group.sector_id != home:
                 target_ids = {home}
         elif group.intention == HELP:
-            distress = engine._active_distress_for(group, hour)
+            distress = active_distress_for(state, group, hour)
             if distress is not None and group.sector_id != distress["sector_id"]:
                 target_ids = {distress["sector_id"]}
         elif group.intention == SHELTER:

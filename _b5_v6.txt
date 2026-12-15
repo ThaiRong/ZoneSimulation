@@ -1,0 +1,86 @@
+
+======================================================================
+DISPATCH: batch=B5 mode=FULL (equivalent + structural + gates)
+======================================================================
+======================================================================
+AUDIT BATCH B5: Init helpers, equipment
+Pre-batch commit: 2b956e4
+======================================================================
+
+------------------------------------------------------------
+PAIR: _init_trader_stock -> init_trader_stock (economy/trader.py)
+  OLD body: 13 lines
+  NEW body: 13 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+  GATE 4 (lost calls): OK
+
+------------------------------------------------------------
+PAIR: _init_trails -> init_trails (world/trails.py)
+  OLD body: 7 lines
+  NEW body: 7 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+  GATE 4 (lost calls): OK
+
+------------------------------------------------------------
+PAIR: _init_shelters -> init_shelters (world/shelter.py)
+  OLD body: 40 lines
+  NEW body: 40 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+  GATE 4 (lost calls): OK
+
+------------------------------------------------------------
+PAIR: _spawn_catalog_item -> spawn_catalog_item (world/item.py)
+  OLD body: 9 lines
+  NEW body: 9 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+  GATE 4 (lost calls): OK
+
+------------------------------------------------------------
+PAIR: _give_starting_equipment -> give_starting_equipment (world/item.py)
+  OLD body: 17 lines
+  NEW body: 17 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+  GATE 4 (lost calls): OK
+
+------------------------------------------------------------
+PAIR: _equip_guard -> equip_guard (economy/guards.py)
+  OLD body: 22 lines
+  NEW body: 23 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+  GATE 4 (lost calls): OK
+
+------------------------------------------------------------
+PAIR: _spawn_guard -> spawn_guard (economy/guards.py)
+  OLD body: 14 lines
+  NEW body: 14 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+  GATE 4 (lost calls): OK
+
+------------------------------------------------------------
+PAIR: _process_guard_rotation -> process_guard_rotation (economy/guards.py)
+  OLD body: 106 lines
+  NEW body: 106 lines
+  GATE 1 (equivalent): OK
+  GATE 2 (removed from engine): OK
+  GATE 3 (no duplicate): OK
+  GATE 4 (lost calls): OK
+  GATE 5 (static): OK
+
+======================================================================
+B5: 41 checks, 0 failures
+B5 AUDIT PASSED
+======================================================================

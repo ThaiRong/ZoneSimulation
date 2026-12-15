@@ -1,0 +1,33 @@
+
+======================================================================
+DISPATCH: batch=B7 mode=FULL (equivalent + structural + gates)
+======================================================================
+======================================================================
+AUDIT B7 EQUIVALENT: 4 methods
+Pre-batch commit: 263e128
+======================================================================
+  OK: _schedule_monster_attack -> schedule_monster_attack
+  OK: _monsters_attack -> monsters_attack
+  OK: _resolve_feeding_competition -> resolve_feeding_competition
+  OK: _schedule_encounters -> schedule_encounters
+checked_pairs: 4/4
+B7 EQUIVALENT OK
+======================================================================
+AUDIT B7 STRUCTURAL
+======================================================================
+CHECK 1: methods removed from engine.py
+  OK: _schedule_monster_attack removed
+  OK: _monsters_attack removed
+  OK: _resolve_feeding_competition removed
+  OK: _schedule_encounters removed
+CHECK 2: functions exist in target modules
+  OK: schedule_monster_attack in combat/encounters.py
+  OK: monsters_attack in combat/power.py
+  OK: resolve_feeding_competition in monsters/feeding.py
+  OK: schedule_encounters in combat/encounters.py
+CHECK 3: no duplicate function names
+  OK: no dup schedule_monster_attack
+  OK: no dup monsters_attack
+  OK: no dup resolve_feeding_competition
+  OK: no dup schedule_encounters
+B7 STRUCTURAL: OK

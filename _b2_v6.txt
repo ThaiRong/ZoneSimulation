@@ -1,0 +1,349 @@
+
+======================================================================
+DISPATCH: batch=B2 mode=FULL (equivalent + structural + gates)
+======================================================================
+======================================================================
+AUDIT EQUIVALENCE: B2 service methods (3.9-B2)
+Pre-batch commit: 5b48afb
+======================================================================
+
+------------------------------------------------------------
+PAIR: _emergency_medkit -> emergency_medkit (combat/medkit.py)
+  OLD body: 14 lines
+  NEW body: 14 lines
+  TRANSFORMED: 14 lines
+  OLD (norm): 7 ops
+  TRANS (norm): 7 ops
+  NEW (norm): 7 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=6 TRANS=use_medkit_charge(item, members) | NEW=use_medkit_charge(state, item, members)
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _rest_heal -> rest_heal (needs/healing.py)
+  OLD body: 27 lines
+  NEW body: 27 lines
+  TRANSFORMED: 27 lines
+  OLD (norm): 12 ops
+  TRANS (norm): 12 ops
+  NEW (norm): 12 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=11 TRANS=use_medkit_charge(kit, members) | NEW=use_medkit_charge(state, kit, members)
+    [2] idx=12 TRANS=sync_npc_from_items(patient) | NEW=sync_npc_from_items(state, patient)
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _use_medkit_charge -> use_medkit_charge (combat/medkit.py)
+  OLD body: 5 lines
+  NEW body: 5 lines
+  TRANSFORMED: 5 lines
+  OLD (norm): 5 ops
+  TRANS (norm): 5 ops
+  NEW (norm): 5 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=5 TRANS=consume_item(medkit, members) | NEW=consume_item(state, medkit, members)
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _sell_loot -> sell_loot (economy/trader.py)
+  OLD body: 16 lines
+  NEW body: 16 lines
+  TRANSFORMED: 16 lines
+  OLD (norm): 13 ops
+  TRANS (norm): 13 ops
+  NEW (norm): 13 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=10 TRANS=consume_item(item, [leader]) | NEW=consume_item(state, item, [leader])
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _give_artifact -> give_artifact (needs/artifact.py)
+  OLD body: 16 lines
+  NEW body: 16 lines
+  TRANSFORMED: 16 lines
+  OLD (norm): 7 ops
+  TRANS (norm): 7 ops
+  NEW (norm): 7 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=5 TRANS=create_item(ItemType.ARTIFACT, f"Артефакт ({art.rarity})", art.value, npc.id,pro | NEW=create_item(state, ItemType.ARTIFACT, f"Артефакт ({art.rarity})", art.value, npc
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _set_unconscious_or_dead -> set_unconscious_or_dead (combat/results.py)
+  OLD body: 9 lines
+  NEW body: 9 lines
+  TRANSFORMED: 9 lines
+  OLD (norm): 2 ops
+  TRANS (norm): 2 ops
+  NEW (norm): 2 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=1 TRANS=outcome = resolve_zero_health(npc, start_health) | NEW=outcome = resolve_zero_health(state, npc, start_health)
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _group_can_capture -> group_can_capture (actions/capture.py)
+  OLD body: 8 lines
+  NEW body: 11 lines
+  TRANSFORMED: 8 lines
+  OLD (norm): 5 ops
+  TRANS (norm): 5 ops
+  NEW (norm): 5 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=1 TRANS=target = capture_target(group) | NEW=target = capture_target(state, group)
+    [2] idx=4 TRANS=_, kit = group_kit(members, ItemType.CAPTURE_KIT,lambda item: item.properties.ge | NEW=_, kit = group_kit(state,members, ItemType.CAPTURE_KIT,lambda item: item.propert
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _group_can_destroy -> group_can_destroy (actions/destroy.py)
+  OLD body: 14 lines
+  NEW body: 17 lines
+  TRANSFORMED: 14 lines
+  OLD (norm): 5 ops
+  TRANS (norm): 5 ops
+  NEW (norm): 5 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=4 TRANS=_, kit = group_kit(members, ItemType.DESTROY_KIT,lambda item: item.properties.ge | NEW=_, kit = group_kit(state,members, ItemType.DESTROY_KIT,lambda item: item.propert
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _process_create_shelter -> process_create_shelter (world/shelter.py)
+  OLD body: 42 lines
+  NEW body: 45 lines
+  TRANSFORMED: 42 lines
+  OLD (norm): 15 ops
+  TRANS (norm): 15 ops
+  NEW (norm): 15 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=1 TRANS=members = active_members(group) | NEW=members = active_members(state, group)
+    [2] idx=12 TRANS=self.state.temp_shelters[shelter_id] = shelter | NEW=state.temp_shelters[shelter_id] = shelter
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _check_and_journal_relations -> check_and_journal_relations (relations/journal.py)
+  OLD body: 8 lines
+  NEW body: 8 lines
+  TRANSFORMED: 8 lines
+  OLD (norm): 7 ops
+  TRANS (norm): 7 ops
+  NEW (norm): 7 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=7 TRANS=log_relation_change(hour, a, b, delta, event_id=None) | NEW=log_relation_change(state, hour, a, b, delta, event_id=None)
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _roll_trail_blockages -> roll_trail_blockages (world/trails.py)
+  OLD body: 2 lines
+  NEW body: 2 lines
+  TRANSFORMED: 2 lines
+  OLD (norm): 2 ops
+  TRANS (norm): 2 ops
+  NEW (norm): 2 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=2 TRANS=roll_trail_blockage(anomaly) | NEW=roll_trail_blockage(state, anomaly)
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _group_in_shelter -> group_in_shelter (world/shelter.py)
+  OLD body: 1 lines
+  NEW body: 1 lines
+  TRANSFORMED: 1 lines
+  OLD (norm): 1 ops
+  TRANS (norm): 1 ops
+  NEW (norm): 1 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=1 TRANS=return group.sector_id in shelter_sector_ids() | NEW=return group.sector_id in shelter_sector_ids(state)
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _shelter_targets -> shelter_targets (world/shelter.py)
+  OLD body: 7 lines
+  NEW body: 7 lines
+  TRANSFORMED: 7 lines
+  OLD (norm): 3 ops
+  TRANS (norm): 3 ops
+  NEW (norm): 3 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=2 TRANS=targets = shelter_sector_ids() - occupied | NEW=targets = shelter_sector_ids(state) - occupied
+    [2] idx=3 TRANS=return targets or shelter_sector_ids() | NEW=return targets or shelter_sector_ids(state)
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _is_group_emission_sheltered -> is_group_emission_sheltered (anomalies/emission.py)
+  OLD body: 1 lines
+  NEW body: 2 lines
+  TRANSFORMED: 1 lines
+  OLD (norm): 1 ops
+  TRANS (norm): 1 ops
+  NEW (norm): 2 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=1 TRANS=return group.sector_id in emission_safe_sectors() | NEW=safe = emission_safe_sectors(state)
+    [2] idx=2 TRANS=<MISSING> | NEW=return group.sector_id in safe
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _create_item -> create_item (world/item.py)
+  OLD body: 17 lines
+  NEW body: 17 lines
+  TRANSFORMED: 17 lines
+  OLD (norm): 7 ops
+  TRANS (norm): 7 ops
+  NEW (norm): 7 ops
+  STATUS: OK (0 mismatches)
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _roll_trail_blockage -> roll_trail_blockage (world/trails.py)
+  OLD body: 10 lines
+  NEW body: 10 lines
+  TRANSFORMED: 10 lines
+  OLD (norm): 6 ops
+  TRANS (norm): 6 ops
+  NEW (norm): 6 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=4 TRANS=incident = [edge for edge in trail_setif anomaly.sector_id in edgeand not any(st | NEW=incident = [edge for edge in trail_set(state)if anomaly.sector_id in edgeand not
+  MISSING EXPECTED:
+    idx=1 expect TRANS='self._trail_set' expect NEW='trail_set(state)'
+
+  DEBUG is_accepted=False name=roll_trail_blockage
+  NOTE: _roll_trail_blockage: self._trail_set → trail_set(state) (property → function)
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _shelter_sector_ids -> shelter_sector_ids (world/shelter.py)
+  OLD body: 18 lines
+  NEW body: 18 lines
+  TRANSFORMED: 18 lines
+  OLD (norm): 9 ops
+  TRANS (norm): 9 ops
+  NEW (norm): 9 ops
+
+  UNEXPECTED MISMATCHES:
+    [1] idx=5 TRANS=if (state.conditional_trader_id is not Noneand self.state.conditional_trader_sec | NEW=if (state.conditional_trader_id is not Noneand state.conditional_trader_sector >
+    [2] idx=7 TRANS=if self.state.conditional_trader_start_hour <= current_hour < self.state.conditi | NEW=if state.conditional_trader_start_hour <= current_hour < state.conditional_trade
+    [3] idx=8 TRANS=ids.add(self.state.conditional_trader_sector) | NEW=ids.add(state.conditional_trader_sector)
+
+  STATUS: FAIL
+  RNG: OK
+
+------------------------------------------------------------
+PAIR: _sync_npc_from_items -> sync_npc_from_items (world/item.py)
+  OLD body: 21 lines
+  NEW body: 23 lines
+  TRANSFORMED: 21 lines
+  OLD (norm): 8 ops
+  TRANS (norm): 8 ops
+  NEW (norm): 8 ops
+  STATUS: OK (0 mismatches)
+  RNG: OK
+
+======================================================================
+RESULT: 18 pairs, 16 failures
+EQUIVALENCE AUDIT B2 FAILED
+======================================================================
+======================================================================
+AUDIT STRUCTURAL: B2 service methods
+======================================================================
+  _emergency_medkit: OK
+  _rest_heal: OK
+  _use_medkit_charge: OK
+  _sell_loot: OK
+  _give_artifact: OK
+  _set_unconscious_or_dead: OK
+  _group_can_capture: OK
+  _group_can_destroy: OK
+  _process_create_shelter: OK
+  _check_and_journal_relations: OK
+  _roll_trail_blockages: OK
+  _group_in_shelter: OK
+  _shelter_targets: OK
+  _is_group_emission_sheltered: OK
+  _create_item: OK
+  _roll_trail_blockage: OK
+  _shelter_sector_ids: OK
+  _sync_npc_from_items: OK
+  combat/medkit.py::emergency_medkit: OK
+  needs/healing.py::rest_heal: OK
+  combat/medkit.py::use_medkit_charge: OK
+  economy/trader.py::sell_loot: OK
+  needs/artifact.py::give_artifact: OK
+  combat/results.py::set_unconscious_or_dead: OK
+  actions/capture.py::group_can_capture: OK
+  actions/destroy.py::group_can_destroy: OK
+  world/shelter.py::process_create_shelter: OK
+  relations/journal.py::check_and_journal_relations: OK
+  world/trails.py::roll_trail_blockages: OK
+  world/shelter.py::group_in_shelter: OK
+  world/shelter.py::shelter_targets: OK
+  anomalies/emission.py::is_group_emission_sheltered: OK
+  world/item.py::create_item: OK
+  world/trails.py::roll_trail_blockage: OK
+  world/shelter.py::shelter_sector_ids: OK
+  world/item.py::sync_npc_from_items: OK
+  combat/medkit.py: no engine import OK
+  needs/healing.py: no engine import OK
+  combat/medkit.py: no engine import OK
+  economy/trader.py: no engine import OK
+  needs/artifact.py: no engine import OK
+  combat/results.py: no engine import OK
+  actions/capture.py: no engine import OK
+  actions/destroy.py: no engine import OK
+  world/shelter.py: no engine import OK
+  relations/journal.py: no engine import OK
+  world/trails.py: no engine import OK
+  world/shelter.py: no engine import OK
+  world/shelter.py: no engine import OK
+  anomalies/emission.py: no engine import OK
+  world/item.py: no engine import OK
+  world/trails.py: no engine import OK
+  world/shelter.py: no engine import OK
+  world/item.py: no engine import OK
+
+======================================================================
+STRUCTURAL: 54 checks, 0 failures
+STRUCTURAL AUDIT B2 PASSED
+======================================================================

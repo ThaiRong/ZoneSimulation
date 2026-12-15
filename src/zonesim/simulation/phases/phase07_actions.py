@@ -48,6 +48,7 @@ from zonesim.needs.sleep import sleep_tick
 from zonesim.needs.healing import rest_tick, base_heal_tick
 from zonesim.anomalies.research import research_tick
 from zonesim.needs.exit import exit_tick
+from zonesim.needs.unconscious import unconscious_tick
 
 
 def run_phase7_actions(ctx: SimulationContext) -> None:
@@ -144,7 +145,7 @@ def run_phase7_actions(ctx: SimulationContext) -> None:
                 sleep_tick(state, npc)
             continue
         if npc.status == EntityStatus.UNCONSCIOUS:
-            engine._unconscious_tick(npc, hour)
+            unconscious_tick(state, npc, hour)
             continue
         if npc.status != EntityStatus.ACTIVE:
             continue

@@ -25,6 +25,7 @@ from zonesim.needs.comfort import has_strict_comfort
 from zonesim.simulation.context import SimulationContext
 from zonesim.world.entity import EntityStatus
 from zonesim.world.faction import distance_to_border, home_sector_id
+from zonesim.relations.distress import active_distress_for
 
 
 def run_phase4_intentions(ctx: SimulationContext) -> None:
@@ -79,7 +80,7 @@ def run_phase4_intentions(ctx: SimulationContext) -> None:
         hours_awake = max(
             hour - getattr(member, "awake_since_hour", hour) for member in members
         )
-        distress = engine._active_distress_for(group, hour)
+        distress = active_distress_for(state, group, hour)
         avg_health = sum(npc.health_share for npc in members) / len(members)
         can_help = False
         distress_distance = 6

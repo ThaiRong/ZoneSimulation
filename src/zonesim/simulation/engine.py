@@ -72,6 +72,10 @@ from zonesim.combat.guards import base_guards
 from zonesim.needs.healing import rest_heal
 from zonesim.needs.artifact import give_artifact
 
+from zonesim.needs.unconscious import unconscious_tick
+from zonesim.relations.distress import active_distress_for
+from zonesim.anomalies.artifact import process_artifact_formations
+
 from zonesim.economy.trader import (
     sell_loot, conditional_trader_is_active, conditional_trader_can_sleep,
     conditional_trader_base_sector, init_trader_stock, find_trader_for_item,
@@ -266,30 +270,7 @@ class SimulationEngine:
 
     # --- Находки: срок жизни ~суток (§16.10) ---
 
-    # --- Сигналы бедствия (§16.10) ---
-
-    def _active_distress_for(self, group: HumanGroup, hour: int) -> dict | None:
-        """Самый свежий активный сигнал, известный группе."""
-        humans = {npc.id: npc for npc in self.state.humans}
-        best: dict | None = None
-        for member_id in group.members:
-            npc = humans.get(member_id)
-            if npc is None:
-                continue
-            kb = self.state.knowledge_bases.get(npc.id)
-            if kb is None:
-                continue
-            for fact in kb.get_facts(KnowledgeType.EVENT):
-                payload = fact.payload
-                if payload.get("type") != "distress":
-                    continue
-                if payload.get("group_id") == group.id:
-                    continue
-                if hour - payload.get("hour", -100) > 24:
-                    continue
-                if best is None or payload["hour"] > best["hour"]:
-                    best = payload
-        return best
+    # --- Сигналы бедствия (§16.10) — active_distress_for вынесен в relations/distress.py (B11) ---
 
     # --- Ротация охраны: раненый уходит лечиться, пост занимает резервист ---
     # Расхождение ТЗ/код: ТЗ указывает 2, в коде DEFAULT_GUARDS_PER_BASE = 4
@@ -397,55 +378,7 @@ class SimulationEngine:
         }
 
     # --- Вспомогательные методы намерений ---
-
-    def _unconscious_tick(self, npc: HumanNPC, hour: int) -> None:
-        """Бессознательные состояния (§11.10, §14.2)."""
-        if getattr(npc, "unconscious_reason", "") == "health_zero":
-            # Сначала группа тратит медикаменты на своего бойца (§11.10)
-            group = self.state.human_groups.get(npc.group_id)
-            member_ids = set(group.members) if group else {npc.id}
-            medkit = None
-            owner = None
-            for other in self.state.humans:
-                if other.id not in member_ids or other.id == npc.id:
-                    continue
-                for item_id in other.inventory:
-                    item = self.state.items.get(item_id)
-                    if (
-                        item is not None
-                        and item.type is ItemType.MEDICINE
-                        and item.quantity > 0
-                    ):
-                        medkit, owner = item, other
-                        break
-                if medkit is not None:
-                    break
-            if medkit is not None:
-                heal = medkit.properties.get("heal_amount", 30)
-                # тяжёлое состояние ~15% + лечение, не выше 60% (§11.10)
-                npc.health = min(
-                    int(npc.max_health * 0.6),
-                    int(npc.max_health * 0.15) + heal,
-                )
-                npc.status = EntityStatus.ACTIVE  # тяжёлое состояние, но в строю
-                use_medkit_charge(self.state,  medkit, [owner] if owner else [])
-                sync_npc_from_items(self.state, owner)
-                return
-            # Без медицинской помощи бессознательный с здоровьем 0 становится трупом (§11.10)
-            if hour - getattr(npc, "unconscious_start_hour", hour) >= 1:
-                npc.status = EntityStatus.DEAD
-                self.state.news_manager.create_event(
-                    hour=hour, minute=0, sector_id=npc.sector_id,
-                    event_type="npc_death", participants=[npc.id], result="dead",
-                    importance=60, summary=f"NPC {npc.id} умер от ран без помощи",
-                    details={"cause": "unconscious_no_aid"},
-                )
-            return
-        # Истощение: минимум час, затем пробуждение с 10% выносливости (§14.2)
-        group = HumanGroup(id=-(npc.id + 1), members=[npc.id], sector_id=npc.sector_id)
-        human_sleep_recover(
-            group, sector_humans(self.state.humans, self.state.stationary_humans, npc.sector_id), self.state.time, self.state.rng,
-        )
+    # _unconscious_tick вынесен в needs/unconscious.py (B11)
 
     def _process_artifact_sales(self, hour: int) -> None:
         """Продажа артефактов торговцу по формулам §16.3.
@@ -513,29 +446,7 @@ class SimulationEngine:
                     # Лимит 1 артефакт в час на торговца- NPC
                     break
 
-    def _process_artifact_formations(self, hour: int) -> None:
-        """Формирование артефактов — Фаза 2: Окружающая среда. (§12.5)"""
-        # Формирование артефактов; во время выброса — с ускорением (§12.7)
-        acceleration = (
-            EMISSION_ARTIFACT_ACCELERATION if emission_active(self.state, hour) else 1
-        )
-        for anomaly in self.state.anomalies.values():
-            if anomaly.status == AnomalyStatus.ACTIVE:
-                artifact_result = self.state.artifacts.check_artifact_formation(
-                    anomaly, hour, rng=self.state.rng, acceleration=acceleration,
-                )
-                if artifact_result["formed"]:
-                    self.state.news_manager.create_event(
-                        hour=hour,
-                        minute=0,
-                        sector_id=anomaly.sector_id,
-                        event_type="artifact_form",
-                        participants=[],
-                        result="formed",
-                        importance=40,
-                        summary=f"Артефакт {artifact_result['rarity']} сформировался",
-                        details=artifact_result,
-                    )
+    # _process_artifact_formations вынесен в anomalies/artifact.py (B11)
 
     def get_state_summary(self) -> dict[str, Any]:
         """Получает сводку текущего состояния."""
