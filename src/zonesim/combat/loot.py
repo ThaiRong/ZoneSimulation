@@ -341,3 +341,46 @@ def create_corpse(state, entity, hour: int) -> "Corpse":
         entity.equipped_armor_id = None
         entity.artifacts.clear()
     return corpse
+
+
+def process_corpse_action(state, group, hour, combat_human_ids):
+    npcs = {npc.id: npc for npc in state.humans}
+    members = [
+        npcs[member_id] for member_id in group.members
+        if member_id in npcs and npcs[member_id].status == EntityStatus.ACTIVE
+    ]
+    if not members or any(npc.id in combat_human_ids for npc in members):
+        return None
+    leader = npcs.get(group.leader_id)
+    if leader not in members:
+        leader = members[0]
+    corpses = sorted(
+        (
+            corpse for corpse in state.corpses
+            if corpse.sector_id == group.sector_id and corpse.status == "available"
+            and (corpse.items or corpse.money > 0 or corpse.monster_parts)
+        ),
+        key=lambda corpse: corpse.id,
+    )
+    if not corpses:
+        return None
+    corpse = corpses[0]
+    if corpse.items or corpse.money > 0:
+        result = LootManager.loot_corpse(corpse, leader, members, state.items)
+        action = "loot"
+    else:
+        result = LootManager.harvest_monster_parts(
+            corpse, leader, state.items, state.next_item_id
+        )
+        state.next_item_id = result.get("next_item_id", state.next_item_id)
+        action = "harvest"
+    if not result["success"]:
+        return None
+    state.news_manager.create_event(
+        hour=hour, minute=40, sector_id=group.sector_id,
+        event_type=action, participants=[npc.id for npc in members], result="success",
+        importance=15,
+        summary=f"Группа {group.id} обработала труп {corpse.id} ({action})",
+        details=result,
+    )
+    return result

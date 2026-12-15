@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from zonesim.world.groups import monster_group_members
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -72,3 +73,29 @@ def resolve_feeding_competition(
                 continue
             challenger[0].intention = "roam"
         feeding_claims[strongest[0].id] = corpse_id
+
+
+def process_monster_feeding(state, hour, feeding_claims, combat_monster_ids, feed_manager):
+    fed_groups = set()
+    for group_id, corpse_id in feeding_claims.items():
+        group = state.monster_groups.get(group_id)
+        corpse = next((item for item in state.corpses if item.id == corpse_id), None)
+        if group is None or corpse is None or corpse.status != "available":
+            continue
+        members = monster_group_members(state, group)
+        if not members or any(monster.id in combat_monster_ids for monster in members):
+            continue  # группа не кормится частично: любой бой отменяет кормление всей группы
+        result = feed_manager.consume(corpse, members[0], hour, state.items)
+        if not result["success"]:
+            continue
+        for monster in members[1:]:
+            monster.stamina = min(monster.max_stamina, monster.stamina + 30)
+        fed_groups.add(group_id)
+        state.news_manager.create_event(
+            hour=hour, minute=45, sector_id=group.sector_id,
+            event_type="feeding", participants=[monster.id for monster in members],
+            result="consumed", importance=15,
+            summary=f"Группа монстров {group.id} съела труп {corpse.id}",
+            details=result,
+        )
+    return fed_groups

@@ -36,8 +36,18 @@ from zonesim.economy.pricing import trade_price
 from zonesim.needs.healing import rest_heal
 from zonesim.world.faction import group_faction
 from zonesim.relations.journal import log_relation_change
-from zonesim.actions.capture import capture_target
+from zonesim.actions.capture import capture_target, process_capture_monster
+from zonesim.actions.destroy import process_destroy_anomaly
 from zonesim.combat.execution import execute_battles
+from zonesim.combat.loot import process_corpse_action
+from zonesim.monsters.behavior import phase4_monster_intentions
+from zonesim.monsters.feeding import process_monster_feeding
+from zonesim.monsters.rest import process_monster_rest
+from zonesim.economy.trader import process_distress_signals, aid_distress_group
+from zonesim.needs.sleep import sleep_tick
+from zonesim.needs.healing import rest_tick, base_heal_tick
+from zonesim.anomalies.research import research_tick
+from zonesim.needs.exit import exit_tick
 
 
 def run_phase7_actions(ctx: SimulationContext) -> None:
@@ -49,18 +59,19 @@ def run_phase7_actions(ctx: SimulationContext) -> None:
 
     execute_battles(state, hour, engine._pending_battles,
                     engine._combat_human_ids, engine._combat_monster_ids)
-    fed_monster_groups = engine._process_monster_feeding(hour)
+    fed_monster_groups = process_monster_feeding(state, hour, engine._feeding_claims,
+                                                  engine._combat_monster_ids, engine._feed_manager)
     acted_groups = set()
     for group in state.human_groups.values():
-        if engine._process_corpse_action(group, hour) is not None:
+        if process_corpse_action(state, group, hour, engine._combat_human_ids) is not None:
             acted_groups.add(group.id)
     for group in state.human_groups.values():
         if group.id in acted_groups or group.intention not in (DESTROY, CAPTURE):
             continue
         if group.intention == DESTROY:
-            done = engine._process_destroy_anomaly(group, hour, is_night)
+            done = process_destroy_anomaly(state, group, hour, is_night, engine._combat_human_ids)
         else:
-            done = engine._process_capture_monster(group, hour)
+            done = process_capture_monster(state, group, hour, engine._combat_human_ids)
         if done:
             acted_groups.add(group.id)
 
@@ -102,7 +113,7 @@ def run_phase7_actions(ctx: SimulationContext) -> None:
         if distress is None or not members:
             continue
         if group.sector_id == distress["sector_id"]:
-            engine._aid_distress_group(group, members, distress, hour)
+            aid_distress_group(state, group, members, distress, hour)
             acted_groups.add(group.id)
     # _apply_emission_exposure вызывается в фазе 1 — ДО движения групп
     for npc in state.humans:
@@ -130,7 +141,7 @@ def run_phase7_actions(ctx: SimulationContext) -> None:
                                 m.status = EntityStatus.ACTIVE
                                 m.intention = REST
             if not getattr(npc, "on_treatment", False):
-                engine._sleep_tick(npc)
+                sleep_tick(state, npc)
             continue
         if npc.status == EntityStatus.UNCONSCIOUS:
             engine._unconscious_tick(npc, hour)
@@ -166,10 +177,10 @@ def run_phase7_actions(ctx: SimulationContext) -> None:
                 npc.status = EntityStatus.SLEEPING
                 npc.intention = SLEEP  # инвариант #5: спящие имеют SLEEP
         elif npc.intention == REST:
-            engine._rest_tick(npc)
+            rest_tick(state, npc, engine.catalog, engine._home_cache)
         elif npc.intention in (RESEARCH, ARTIFACT_SEARCH):
-            engine._research_tick(npc, hour)
+            research_tick(state, npc, hour)
         elif npc.intention == EXIT:
-            engine._exit_tick(npc, hour)
+            exit_tick(state, npc, hour)
 
-    engine._process_monster_rest(fed_monster_groups, is_night)
+    process_monster_rest(state, fed_monster_groups, is_night, engine._combat_monster_ids)

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from zonesim.anomalies.core import AnomalyStatus
 from zonesim.anomalies.damage import apply_anomaly_damage, check_anomaly_contact
+from zonesim.anomalies.contact import check_monster_anomaly_contacts
 from zonesim.combat.encounters import schedule_encounters
 from zonesim.world.shelter import process_emission_shelter_assault
 from zonesim.knowledge.fact import KnowledgeType
@@ -81,7 +82,7 @@ def run_phase6_detections(ctx: SimulationContext) -> None:
             details={"damage": result["damage"], "anomaly_id": anomaly.id},
         )
 
-    engine._check_monster_anomaly_contacts(hour, is_night)
+    check_monster_anomaly_contacts(state, hour, is_night, engine._moved_monster_ids)
     schedule_encounters(
         state, is_night, hour,
         engine._pending_battles,

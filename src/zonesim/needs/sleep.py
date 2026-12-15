@@ -5,6 +5,7 @@ from __future__ import annotations
 from zonesim.core.time import PhaseOfDay
 from zonesim.world.entity import EntityStatus
 from zonesim.world.group import HumanGroup, MonsterGroup
+from zonesim.world.sectors import sector_humans
 from zonesim.ai import SLEEP
 
 
@@ -200,3 +201,19 @@ def calculate_guard_shift(group: HumanGroup, npcs: dict[int, object], hour: int)
             "npc_id": group.members[0],
             "start_hour": hour,
         })
+
+
+def sleep_tick(state, npc):
+    """Сон: восстановление выносливости по §14.1 (комфорт 4 ч / иначе 6 ч)."""
+    group = HumanGroup(id=-(npc.id + 1), members=[npc.id], sector_id=npc.sector_id)
+    human_sleep_recover(
+        group,
+        sector_humans(state.humans, state.stationary_humans, npc.sector_id),
+        state.time,
+        state.rng,
+        stationary={n.id: n for n in state.stationary_humans},
+        shelters=state.shelters,
+        temp_shelters=state.temp_shelters,
+        sectors=state.sectors,
+        faction=npc.faction,
+    )

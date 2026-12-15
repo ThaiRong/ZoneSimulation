@@ -10,6 +10,8 @@ from zonesim.actions.capture import group_can_capture
 from zonesim.actions.destroy import group_can_destroy
 from zonesim.anomalies.emission import emission_active, emission_known
 from zonesim.world.shelter import group_can_create_shelter
+from zonesim.economy.trader import process_distress_signals
+from zonesim.monsters.behavior import phase4_monster_intentions
 from zonesim.ai import (
     ARTIFACT_SEARCH,
     RESEARCH,
@@ -33,7 +35,7 @@ def run_phase4_intentions(ctx: SimulationContext) -> None:
     is_night = state.time.is_night()
     npcs = {npc.id: npc for npc in state.humans}
 
-    engine._process_distress_signals(hour)
+    process_distress_signals(state, hour)
     emission_known_value = emission_known(state, hour)
 
     # Снимок KB перед выбором намерений — для инварианта #25
@@ -172,4 +174,4 @@ def run_phase4_intentions(ctx: SimulationContext) -> None:
             if member.status == EntityStatus.ACTIVE:
                 member.intention = group.intention
 
-    engine._phase4_monster_intentions(hour)
+    phase4_monster_intentions(state, hour)

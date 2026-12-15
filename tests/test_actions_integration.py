@@ -2,8 +2,8 @@
 
 import pytest
 
-from zonesim.actions.capture import group_can_capture, capture_target
-from zonesim.actions.destroy import group_can_destroy
+from zonesim.actions.capture import group_can_capture, capture_target, process_capture_monster
+from zonesim.actions.destroy import group_can_destroy, process_destroy_anomaly
 from zonesim.ai import CAPTURE, DESTROY, IntentionContext, evaluate_actions
 from zonesim.anomalies.artifact import Artifact
 from zonesim.anomalies.core import Anomaly, AnomalyStatus, AnomalyType
@@ -117,7 +117,7 @@ class TestDestroyAction:
         engine.state.rng.random = lambda: 0.9
         hour = engine.state.time.hour
 
-        done = engine._process_destroy_anomaly(group, hour, is_night=False)
+        done = process_destroy_anomaly(engine.state, group, hour, is_night=False, combat_human_ids=engine._combat_human_ids)
 
         assert done
         assert 0 < anomaly.stability < 60
@@ -137,7 +137,7 @@ class TestDestroyAction:
         engine.state.rng.random = lambda: 0.9
         npc.health = 1000
 
-        done = engine._process_destroy_anomaly(group, engine.state.time.hour, is_night=False)
+        done = process_destroy_anomaly(engine.state, group, engine.state.time.hour, is_night=False, combat_human_ids=engine._combat_human_ids)
 
         assert done
         assert anomaly.status == AnomalyStatus.DESTROYED
@@ -200,7 +200,7 @@ class TestCapturePrerequisites:
         _give_kit(engine, npc, "capture.kit.migrator")
         engine.state.rng.random = lambda: 0.0
 
-        done = engine._process_capture_monster(group, engine.state.time.hour)
+        done = process_capture_monster(engine.state, group, engine.state.time.hour, combat_human_ids=engine._combat_human_ids)
 
         assert done
         assert monster.status == EntityStatus.EXILED
@@ -225,7 +225,7 @@ class TestCapturePrerequisites:
         monkeypatch.setattr(CaptureManager, "resolve_capture", staticmethod(lambda *a: False))
         engine.state.rng.random = lambda: 0.0  # ветка контратаки
 
-        done = engine._process_capture_monster(group, engine.state.time.hour)
+        done = process_capture_monster(engine.state, group, engine.state.time.hour, combat_human_ids=engine._combat_human_ids)
 
         assert done
         assert 70 <= kit.condition <= 90  # износ 10–30 за попытку

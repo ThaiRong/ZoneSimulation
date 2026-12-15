@@ -3,6 +3,7 @@
 import pytest
 
 from zonesim.ai import EXIT, REST, SLEEP, IntentionContext, evaluate_actions
+from zonesim.needs.healing import rest_tick
 from zonesim.simulation.engine import SimulationEngine
 from zonesim.world.entity import EntityStatus
 from zonesim.world.faction import home_sector_id
@@ -37,12 +38,12 @@ class TestBaseHealing:
         cost = round(trade_price(engine.state, engine.catalog, "gear.medkit.sanitar2") / 2, 1)
         hour = engine.state.time.hour
 
-        engine._rest_tick(npc)          # первый час: оплата курса + 50%
+        rest_tick(engine.state, npc, engine.catalog)          # первый час: оплата курса + 50%
         assert npc.health == pytest.approx(70)
         assert npc.money == pytest.approx(500.0 - cost)
 
         engine.state.time.hour = hour + 1
-        engine._rest_tick(npc)          # второй час: остаток до полного
+        rest_tick(engine.state, npc, engine.catalog)          # второй час: остаток до полного
         assert npc.health == npc.max_health
         assert npc.money == pytest.approx(500.0 - cost)  # без повторной оплаты
 
@@ -55,10 +56,10 @@ class TestBaseHealing:
         cost = round(trade_price(engine.state, engine.catalog, "gear.medkit.sanitar2") / 2, 1)
         hour = engine.state.time.hour
 
-        engine._rest_tick(npc)
+        rest_tick(engine.state, npc, engine.catalog)
         npc.health = 30  # снова ранен после курса
         engine.state.time.hour = hour + 5  # курс уже истёк
-        engine._rest_tick(npc)
+        rest_tick(engine.state, npc, engine.catalog)
         assert npc.money == pytest.approx(1000.0 - 2 * cost)
 
     def test_no_money_no_healing(self):
@@ -67,7 +68,7 @@ class TestBaseHealing:
         self._at_home(engine, npc, group)
         npc.health = 20
         npc.money = 0.0
-        engine._rest_tick(npc)
+        rest_tick(engine.state, npc, engine.catalog)
         assert npc.health == 20
 
     def test_healing_only_at_own_base(self):
@@ -81,7 +82,7 @@ class TestBaseHealing:
         npc.sector_id = foreign
         npc.health = 20
         npc.money = 500.0
-        engine._rest_tick(npc)
+        rest_tick(engine.state, npc, engine.catalog)
         assert npc.health == 20
 
     def test_full_health_pays_nothing(self):
@@ -89,7 +90,7 @@ class TestBaseHealing:
         npc, group = _solo_group(engine)
         self._at_home(engine, npc, group)
         npc.money = 100.0
-        engine._rest_tick(npc)
+        rest_tick(engine.state, npc, engine.catalog)
         assert npc.money == 100.0
 
 

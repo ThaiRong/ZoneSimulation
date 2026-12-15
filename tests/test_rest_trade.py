@@ -17,7 +17,8 @@ from zonesim.economy.trader import (
 )
 from zonesim.economy.pricing import trade_price
 from zonesim.combat.medkit import use_medkit_charge
-from zonesim.needs.healing import rest_heal
+from zonesim.needs.healing import rest_heal, rest_tick
+from zonesim.needs.sleep import sleep_tick
 from zonesim.actions.capture import capture_target
 
 from tests.test_actions_integration import _solo_group
@@ -85,7 +86,7 @@ class TestRestMechanics:
         group.sector_id = trader.sector_id
         npc.sector_id = trader.sector_id
         npc.stamina = 50
-        engine._rest_tick(npc)
+        rest_tick(engine.state, npc, engine.catalog)
         assert npc.stamina == pytest.approx(62.5)  # 50 + 100×0.5/4
 
     def test_rest_tick_without_comfort_does_nothing(self):
@@ -99,7 +100,7 @@ class TestRestMechanics:
         group.sector_id = sector_id
         npc.sector_id = sector_id
         npc.stamina = 50
-        engine._rest_tick(npc)
+        rest_tick(engine.state, npc, engine.catalog)
         assert npc.stamina == 50
 
     def test_wake_sets_awake_since(self):
@@ -107,7 +108,7 @@ class TestRestMechanics:
         npc = engine.state.humans[0]
         npc.status = EntityStatus.SLEEPING
         npc.stamina = 99
-        engine._sleep_tick(npc)
+        sleep_tick(engine.state, npc)
         assert npc.status == EntityStatus.ACTIVE
         assert npc.awake_since_hour == engine.state.time.hour
 

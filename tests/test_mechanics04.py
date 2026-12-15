@@ -17,6 +17,7 @@ from zonesim.world.trails import trail_set
 from zonesim.actions.movement import walk, apply_human_move
 from zonesim.monsters.movement import move_monster_groups
 from zonesim.knowledge.expiry import expire_findings
+from zonesim.economy.trader import process_distress_signals, aid_distress_group
 
 from tests.test_actions_integration import _solo_group
 
@@ -286,7 +287,7 @@ class TestDistressSignals:
         victim.health = 20  # среднее здоровье 0.2 < 0.3
 
         engine.state.rng.random = lambda: 0.0
-        engine._process_distress_signals(engine.state.time.hour)
+        process_distress_signals(engine.state, engine.state.time.hour)
 
         kb = engine.state.knowledge_bases.get(helper.id)
         facts = [f for f in kb.get_facts(KnowledgeType.EVENT)
@@ -296,7 +297,6 @@ class TestDistressSignals:
         run_phase4_intentions(engine.context)
         assert helper_group.intention == HELP
         victim_health_before = victim.health
-        engine._aid_distress_group(
-            helper_group, [helper], facts[0].payload, engine.state.time.hour,
+        aid_distress_group(engine.state, helper_group, [helper], facts[0].payload, engine.state.time.hour,
         )
         assert victim.health > victim_health_before

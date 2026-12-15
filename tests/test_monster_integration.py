@@ -2,11 +2,13 @@
 
 import pytest
 
+from zonesim.anomalies.contact import check_monster_anomaly_contacts
 from zonesim.anomalies.core import Anomaly, AnomalyType
 from zonesim.combat.encounters import schedule_encounters, schedule_monster_attack
 from zonesim.combat.loot import Corpse
 from zonesim.combat.power import monsters_attack
-from zonesim.monsters.behavior import select_weakest_target, species_value
+from zonesim.monsters.behavior import phase4_monster_intentions, select_weakest_target, species_value
+from zonesim.monsters.feeding import process_monster_feeding
 from zonesim.monsters.movement import move_monster_groups
 from zonesim.monsters.hunt import should_pursue
 from zonesim.persistence.serialization import state_to_dict
@@ -328,7 +330,7 @@ class TestPursuitMemory:
         _clear_monsters(engine, keep=monster)
         group = engine.state.monster_groups[monster.group_id]
 
-        engine._phase4_monster_intentions(hour)
+        phase4_monster_intentions(engine.state, hour)
         assert group.intention == "stalk"
         assert group.target_id == npc.id
         assert group.target_sector_id == neighbor
@@ -337,7 +339,7 @@ class TestPursuitMemory:
         assert group.sector_id == neighbor
 
         monster.target_memory_hour = hour - 13
-        engine._phase4_monster_intentions(hour)
+        phase4_monster_intentions(engine.state, hour)
         assert group.intention != "stalk"
         assert group.target_id is None
 
@@ -404,7 +406,7 @@ class TestFeeding:
         hour = engine.state.time.hour
         engine.state.rng.random = lambda: 0.9  # подавить человеческие стычки
 
-        engine._phase4_monster_intentions(hour)
+        phase4_monster_intentions(engine.state, hour)
         assert group.intention == "feed"
         schedule_encounters(
             engine.state, is_night=False, hour=engine.state.time.hour,
@@ -416,7 +418,7 @@ class TestFeeding:
         assert engine._pending_battles == []
         assert engine._feeding_claims == {group.id: corpse.id}
 
-        fed = engine._process_monster_feeding(hour)
+        fed = process_monster_feeding(engine.state, hour, engine._feeding_claims, engine._combat_monster_ids, engine._feed_manager)
 
         assert fed == {group.id}
         corpse = next(c for c in engine.state.corpses if c.id == corpse.id)
@@ -452,7 +454,7 @@ class TestFeeding:
         _make_human_group(engine, npc)
         engine.state.rng.random = lambda: 0.9
 
-        engine._phase4_monster_intentions(engine.state.time.hour)
+        phase4_monster_intentions(engine.state, engine.state.time.hour)
         schedule_encounters(
             engine.state, is_night=False, hour=engine.state.time.hour,
             pending_battles=engine._pending_battles,
@@ -545,7 +547,7 @@ class TestFeeding:
         battle = engine._pending_battles[0]
         assert battle["feed_corpse_id"] == corpse.id
         assert battle["attacker_is_monster"] and battle["defender_is_monster"]
-        fed = engine._process_monster_feeding(engine.state.time.hour)
+        fed = process_monster_feeding(engine.state, engine.state.time.hour, engine._feeding_claims, engine._combat_monster_ids, engine._feed_manager)
         assert fed == set()
         corpse = next(c for c in engine.state.corpses if c.id == corpse.id)
         assert corpse.status == "available"
@@ -570,7 +572,7 @@ class TestMonsterVersusMonster:
             max_health=100,
         )
         _fresh_monsters(engine, predator, scavenger)
-        engine._phase4_monster_intentions(engine.state.time.hour)
+        phase4_monster_intentions(engine.state, engine.state.time.hour)
         engine.state.rng.random = lambda: 0.0
 
         schedule_encounters(
@@ -616,7 +618,7 @@ class TestAnomalyContact:
         engine.state.rng.random = lambda: 0.9
         hour = engine.state.time.hour
 
-        engine._check_monster_anomaly_contacts(hour, is_night=False)
+        check_monster_anomaly_contacts(engine.state, hour, is_night=False, moved_monster_ids=engine._moved_monster_ids)
 
         assert monster.status == EntityStatus.DEAD
         corpse = next(

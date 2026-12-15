@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from zonesim.anomalies.core import Anomaly, AnomalyStatus, AnomalyType
 from zonesim.world.entity import HumanNPC
+from zonesim.knowledge.fact import KnowledgeBase, KnowledgeType
+from zonesim.needs.sleep import update_stamina, STAMINA_COST_RESEARCH
+from zonesim.needs.artifact import give_artifact
+from zonesim.combat.results import set_unconscious_or_dead
 
 
 def calculate_research_success(
@@ -134,3 +138,62 @@ def research_sector_for_anomalies(
             })
 
     return findings
+
+
+def research_tick(state, npc, hour):
+    """Исследование известной аномалии — основное действие часа (§12.3)."""
+    kb = state.knowledge_bases.setdefault(npc.id, KnowledgeBase())
+    known = [f for f in kb.get_facts(KnowledgeType.ANOMALY)
+             if f.payload.get("sector_id") == npc.sector_id]
+    known_ids = {f.subject_id for f in known}
+
+    target = next(
+        (a for a in state.anomalies.values()
+         if a.id in known_ids and a.sector_id == npc.sector_id
+         and a.status == AnomalyStatus.ACTIVE),
+        None,
+    )
+    if target is None:
+        return
+
+    update_stamina(npc, STAMINA_COST_RESEARCH, "research", state.time)
+    outcome = research_anomaly(
+        npc, target, hour,
+        rng_value=state.rng.random(),
+        prior_anomaly_knowledge=True,
+    )
+    result = outcome.get("result", "no_new_info")
+
+    if result == "position_type_found":
+        kb.add_manual(npc.id, KnowledgeType.ANOMALY, target.id, {
+            "sector_id": npc.sector_id,
+            "anomaly_type": target.anomaly_type.value,
+            "concealment": target.concealment,
+            "stability": target.stability,
+            "researched": True,
+            "has_artifact": True,  # артефакт обнаружен при исследовании
+        }, hour)
+        # Сформировавшийся артефакт извлекается (§12.3)
+        give_artifact(state, npc, target, hour)
+    elif result == "safe_path_found":
+        kb.add_manual(npc.id, KnowledgeType.SAFE_PATH, target.id, {
+            "sector_id": npc.sector_id, "active": True,
+        }, hour)
+    elif result == "artifact_found":
+        kb.add_manual(npc.id, KnowledgeType.ANOMALY, target.id, {
+            "sector_id": npc.sector_id, "has_artifact": True,
+        }, hour)
+        give_artifact(state, npc, target, hour)
+    elif result == "damage_taken":
+        start = npc.health
+        npc.health = max(0, npc.health - outcome.get("damage", 0))
+        if npc.health <= 0:
+            set_unconscious_or_dead(state,  npc, start, hour, cause="research")
+
+    if result != "no_new_info":
+        state.news_manager.create_event(
+            hour=hour, minute=30, sector_id=npc.sector_id,
+            event_type="research", participants=[npc.id], result=result,
+            importance=25, summary=f"NPC {npc.id} исследует аномалию {target.id}: {result}",
+            details={"anomaly_id": target.id, "outcome": result},
+        )

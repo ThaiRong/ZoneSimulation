@@ -14,6 +14,9 @@ from zonesim.anomalies.core import AnomalyStatus
 from zonesim.monsters.behavior import species_value
 from zonesim.world.faction import group_faction
 from zonesim.relations.journal import log_relation_change
+from zonesim.world.groups import active_members
+from zonesim.combat.medkit import use_medkit_charge
+from zonesim.combat.results import set_unconscious_or_dead
 
 if TYPE_CHECKING:
     from zonesim.simulation.state import SimulationState
@@ -621,3 +624,88 @@ def process_rest_exchanges(state, hour: int, resting_groups: list[HumanGroup],
                     )
                     state.faction_relations.change(first_faction, second_faction, delta)
                     log_relation_change(state, hour, first_faction, second_faction, delta, evt.id)
+
+
+def process_distress_signals(state, hour: int) -> None:
+    from zonesim.world.sector import get_distance
+
+    for group in state.human_groups.values():
+        members = active_members(state,  group)
+        if not members:
+            continue
+        if hour - getattr(group, "last_distress_hour", -100) < 24:
+            continue
+        avg_health = sum(m.health_share for m in members) / len(members)
+        if avg_health > 0.3 or state.rng.random() >= 0.5:
+            continue
+        group.last_distress_hour = hour
+        npcs = {npc.id: npc for npc in state.humans}
+        faction = npcs[group.leader_id].faction if group.leader_id in npcs else ""
+        for npc in state.humans:
+            if npc.status in (EntityStatus.DEAD, EntityStatus.EXILED):
+                continue
+            distance = get_distance(state.sectors, npc.sector_id, group.sector_id)
+            if distance is None or distance > 3:
+                continue
+            kb = state.knowledge_bases.setdefault(npc.id, KnowledgeBase())
+            kb.add_manual(
+                npc.id, KnowledgeType.EVENT, subject_id=group.id,
+                payload={
+                    "type": "distress",
+                    "sector_id": group.sector_id,
+                    "group_id": group.id,
+                    "faction": faction,
+                    "hour": hour,
+                },
+                hour=hour,
+            )
+        state.news_manager.create_event(
+            hour=hour, minute=5, sector_id=group.sector_id,
+            event_type="distress_signal",
+            participants=[m.id for m in members], result="sent", importance=45,
+            summary=f"Группа {group.id} подаёт сигнал бедствия",
+            details={"group_id": group.id, "sector_id": group.sector_id},
+        )
+
+
+def aid_distress_group(state, group, members, distress, hour):
+    """Помощь прибывшей группы: передать заряд аптечки самому раненому."""
+    target_group = state.human_groups.get(distress["group_id"])
+    if target_group is None:
+        return
+    victims = [m for m in active_members(state,  target_group) if m.health_share < 0.95]
+    if not victims:
+        return
+    patient = min(victims, key=lambda npc: npc.health_share)
+    medkits = [
+        state.items[item_id]
+        for npc in members for item_id in npc.inventory
+        if item_id in state.items
+        and state.items[item_id].type is ItemType.MEDICINE
+        and state.items[item_id].properties.get("charges", 0) > 0
+    ]
+    if not medkits:
+        return
+    patient.health = min(
+        patient.max_health,
+        patient.health + medkits[0].properties.get("heal_amount", 30),
+    )
+    use_medkit_charge(state,  medkits[0], members)
+    state.news_manager.create_event(
+        hour=hour, minute=50, sector_id=group.sector_id,
+        event_type="distress_aid",
+        participants=[m.id for m in members] + [patient.id],
+        result="aided", importance=30,
+        summary=f"Группа {group.id} помогла группе {target_group.id}",
+        details={"group_id": target_group.id, "patient_id": patient.id},
+    )
+    # сигнал считается отработанным
+    for kb in state.knowledge_bases.values():
+        kb.facts = [
+            f for f in kb.facts
+            if not (
+                f.fact_type == KnowledgeType.EVENT
+                and f.payload.get("type") == "distress"
+                and f.payload.get("group_id") == target_group.id
+            )
+        ]

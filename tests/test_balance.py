@@ -3,6 +3,7 @@
 import pytest
 
 from zonesim.ai import REST, IntentionContext, evaluate_actions
+from zonesim.anomalies.contact import check_monster_anomaly_contacts
 from zonesim.anomalies.core import Anomaly, AnomalyStatus, AnomalyType
 from zonesim.combat import CombatSystem
 from zonesim.combat.base import Combatant
@@ -131,13 +132,13 @@ class TestMonsterAnomalySense:
         """Территориальный хищник (+25) избегает; бросок 50 < 75."""
         engine = SimulationEngine(seed=42)
         monster = self._setup(engine, MonsterSpecies.TERRITORIAL_PREDATOR)
-        engine._check_monster_anomaly_contacts(engine.state.time.hour, is_night=False)
+        check_monster_anomaly_contacts(engine.state, engine.state.time.hour, is_night=False, engine._moved_monster_ids)
         assert monster.health == 100
 
     def test_large_migrator_has_no_bonus(self):
         engine = SimulationEngine(seed=42)
         monster = self._setup(engine, MonsterSpecies.LARGE_MIGRATOR)
-        engine._check_monster_anomaly_contacts(engine.state.time.hour, is_night=False)
+        check_monster_anomaly_contacts(engine.state, engine.state.time.hour, is_night=False, engine._moved_monster_ids)
         assert monster.health < 100
 
 

@@ -2,7 +2,7 @@
 
 from zonesim.combat import CombatSystem
 from zonesim.combat.base import Combatant
-from zonesim.combat.loot import Corpse, LootManager
+from zonesim.combat.loot import Corpse, LootManager, process_corpse_action
 from zonesim.persistence.serialization import state_to_dict
 from zonesim.simulation.engine import SimulationEngine
 from zonesim.simulation.phases import run_phase7_actions
@@ -123,7 +123,7 @@ def test_leader_distributes_equipment_by_need_and_keeps_money():
         9002, ItemType.ARTIFACT, "Артефакт", base_value=250,
     ))
 
-    result = engine._process_corpse_action(group, hour=10)
+    result = process_corpse_action(engine.state, group, 10, engine._combat_human_ids)
 
     assert result["success"] is True
     assert leader.money == 177
