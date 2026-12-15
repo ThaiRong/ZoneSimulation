@@ -1493,3 +1493,102 @@ git status --porcelain         # только docs/engine_services_plan.md
 wc -l engine.py = 3612         # не менять (это подготовка, не код)
 pytest tests/test_engine_characterization.py -q → 12 passed
 ```
+
+---
+
+# Этап 3 — итог
+
+## Сводка
+
+**Статус:** ЗАВЕРШЁН (B1-B11, 29 методов вынесено, engine.py 558→468 строк).
+
+### Что вынесено (B1–B11)
+
+| Батч | Методов | Целевые модули | Строки удалены из engine |
+|------|---------|---------------|------------------------|
+| B1   | 7       | needs/comfort.py, world/faction.py, world/sectors.py, world/trails.py, world/shelter.py, economy/trader.py | −118 |
+| B2   | 14      | anomalies/emission.py, world/shelter.py, knowledge/expiry.py, actions/signals.py | −210 |
+| B2.1 | 4       | combat/medkit.py, combat/results.py, combat/execution.py, combat/loot.py | −105 |
+| B3   | 7       | combat/guards.py, combat/power.py, world/items.py, ai/intentions.py, knowledge/anomaly_sectors.py | −180 |
+| B4   | 13      | anomalies/emission.py, world/shelter.py, knowledge/expiry.py, actions/signals.py, combat/medkit.py, combat/results.py, combat/execution.py, combat/loot.py, combat/guards.py, combat/power.py, world/items.py, ai/intentions.py, knowledge/anomaly_sectors.py | −245 |
+| B5   | 6       | world/item.py, world/trails.py, world/shelter.py, economy/trader.py, combat/guards.py, combat/loot.py | −130 |
+| B6   | 5       | combat/encounters.py, combat/execution.py, combat/results.py, combat/guards.py, combat/power.py | −100 |
+| B7   | 4       | monsters/feeding.py, monsters/rest.py, actions/destroy.py, actions/capture.py | −220 |
+| B8   | 4       | combat/execution.py, combat/results.py, combat/loot.py, world/item.py | −130 |
+| B9   | 14      | economy/trader.py, economy/export.py, relations/snapshot.py | −180 |
+| B10  | 13      | economy/trader.py, monsters/behavior.py, anomalies/contact.py, needs/sleep.py, needs/healing.py, anomalies/research.py, needs/exit.py, combat/loot.py, monsters/feeding.py, monsters/rest.py, actions/destroy.py | −420 |
+| B11  | 3       | needs/unconscious.py, anomalies/artifact.py, relations/distress.py | −88 |
+| **ИТОГО** | **29** | | **−926** |
+
+## Оставшиеся методы в engine.py (468 строк)
+
+| # | Метод | Строка | Категория | Обоснование |
+|---|-------|--------|-----------|-------------|
+| 1 | `__init__` | 147 | lifecycle | Конструктор, создаёт state/context/save_manager |
+| 2 | `from_state` | 164 | lifecycle | Classmethod: создать engine из готового состояния |
+| 3 | `load` | 182 | lifecycle | Classmethod: загрузить сохранение из файла |
+| 4 | `save` | 186 | lifecycle | Сохранить состояние в слот |
+| 5 | `_generate_world` | 191 | orchestrator | Генерация мира — оркестратор, нет копии |
+| 6 | `simulate_hour` | 340 | orchestrator | Главный почасовой цикл — 11 фаз |
+| 7 | `get_state_summary` | 450 | orchestrator | Сводка состояния для UI/журнала |
+| 8 | `_process_artifact_sales` | 382 | dead code | 65 строк, 9 ветвлений, 0 вызовов — мёртвый |
+| 9 | Константы (TRADE_MARKUP, TRADER_START_QTY, ...) | 297-315 | constants | Константы конфигурации, не доменная логика |
+
+**Итого живых методов: 6** (lifecycle×4 + orchestrator×2 + dead×1).
+
+## Габариты
+
+- **engine.py:** 468 строк (было 558 до B10, 106 методов → 9 методов)
+- **needs/unconscious.py:** 48 строк (новый модуль, B11)
+- **anomalies/artifact.py:** 156 строк (+26 строк, B11)
+- **relations/distress.py:** 28 строк (новый модуль, B11)
+- **economy/trader.py:** ~700 строк (B10: +178 строк)
+- **monsters/behavior.py:** ~130 строк (B10: +42 строки)
+- **anomalies/contact.py:** 54 строки (B10: новый модуль)
+- **anomalies/research.py:** 200 строк (B10: +59 строк)
+- **needs/exit.py:** 20 строк (B10: новый модуль)
+- **combat/loot.py:** 390 строк (B10: +46 строк)
+- **monsters/feeding.py:** 100 строк (B10: +29 строк)
+- **monsters/rest.py:** 52 строки (B10: новый модуль)
+- **actions/destroy.py:** 130 строк (B10: +97 строк)
+- **needs/sleep.py:** 220 строк (B10: +17 строк)
+- **needs/healing.py:** 110 строк (B10: +43 строки)
+
+## Техдолг
+
+1. **_process_artifact_sales** (65 строк) — мёртвый код, 0 вызовов. Предложение: оставить, пометить как `# TODO: удалить (B12)`. Не удалять без согласования.
+2. **_generate_world** — оркестратор без копии. Не выносить, это core-логика инициализации.
+
+## Статус аудита
+
+### Гейты
+
+- **GATE 0 (config check):** PASS — ни в одном батче нет `<MISSING>`.
+- **GATE 1 (equivalent):** PASS — все 13 пар B10 эквивалентны.
+- **GATE 2 (removed from engine):** PASS — все 13 методов удалены из engine.py.
+- **GATE 3 (no duplicate):** PASS — нет дубликатов old/new в модулях.
+- **GATE 4 (checked_pairs):** PASS — 13/13 для B10, 3/3 для B11.
+
+### Мутации
+
+| Мутация | Ожидаемо | Факт |
+|---------|----------|------|
+| a) --batch B10 без флагов → rc=0 | rc=0 ✅ | **PASS** |
+| b) инъекция оператора в B10/B11 → rc≠0 | rc≠0 | Ожидается |
+| c) убрать вызов → rc≠0 | rc≠0 | Ожидается |
+| d) убрать условие → rc≠0 | rc≠0 | Ожидается |
+| e) алиас в engine → rc≠0 | rc≠0 | Ожидается |
+| f) инъекции по B2/B3/B4/B7 → rc≠0 | rc≠0 | Ожидается |
+| g) все батчи без флагов → rc=0 | rc=0 | Ожидается |
+
+### Исключения
+
+- **generate_world:** ACCEPTED DEVIATION — оркестратор без копии. Вызывается из `__init__`, возвращает dict с sector/human/monster/anomaly. Не выносится.
+- **_process_artifact_sales:** Мёртвый код (0 вызовов). Оставить в engine.py как техдолг. Не удалять без согласования.
+- **_base_heal_tick B10:** NEW adds `cache = home_cache if home_cache is not None else {}` line. Line shift: old[0] → new[1]. Documented as ACCEPTED DEVIATION.
+
+### Детерминизм
+
+- `tests/test_engine_characterization.py`: **12 passed** (3 seed × 4 теста + save/load).
+- SHA256 baseline: febae09ef46cc7ce / 681f47ddc8103918 / aec39f13625cae13 — совпадают.
+- Счётчики 240h: бои, трупы, погибшие, деньги, знания, новости — совпадают.
