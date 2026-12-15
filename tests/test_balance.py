@@ -13,6 +13,7 @@ from zonesim.simulation.phases import run_phase6_detections
 from zonesim.world.entity import EntityStatus, Monster, MonsterSpecies
 from zonesim.world.item import ItemType, give_item, sync_npc_from_items
 from zonesim.economy.trader import process_rest_trade, purchase_plan, sell_loot
+from zonesim.needs.unconscious import unconscious_tick
 from zonesim.needs.healing import rest_heal
 from zonesim.actions.capture import capture_target
 
@@ -198,7 +199,7 @@ class TestGroupAid:
         npc.unconscious_reason = "health_zero"
         npc.unconscious_start_hour = engine.state.time.hour - 2
 
-        engine._unconscious_tick(npc, engine.state.time.hour)
+        unconscious_tick(engine.state, npc, engine.state.time.hour)
 
         assert npc.status == EntityStatus.ACTIVE
         assert 0 < npc.health <= 60
@@ -217,7 +218,7 @@ class TestGroupAid:
         npc.unconscious_reason = "health_zero"
         npc.unconscious_start_hour = engine.state.time.hour - 2
 
-        engine._unconscious_tick(npc, engine.state.time.hour)
+        unconscious_tick(engine.state, npc, engine.state.time.hour)
 
         assert npc.status == EntityStatus.DEAD
 
