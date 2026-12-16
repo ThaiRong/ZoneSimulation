@@ -1343,6 +1343,25 @@ BATCH_B11 = [
 ]
 
 # ============================================================
+# BATCH_REGISTRY: единый реестр всех батчей для STATIC-гейта
+# Строится автоматически — ни один батч не может быть забыт.
+# ============================================================
+BATCH_REGISTRY = {
+    "B1": BATCH_B1,
+    "B2": BATCH_B2,
+    "B2_1": BATCH_B2_1,
+    "B3": BATCH_B3,
+    "B4": BATCH_B4,
+    "B5": BATCH_B5,
+    "B6": BATCH_B6,
+    "B7": BATCH_B7,
+    "B8": BATCH_B8,
+    "B9": BATCH_B9,
+    "B10": BATCH_B10,
+    "B11": BATCH_B11,
+}
+
+# ============================================================
 # WRAPPERS: единый диспетчер для всех батчей
 # ============================================================
 
@@ -2248,6 +2267,9 @@ def dispatch_batch(batch, mode=None):
     mode='equivalent'  → только equivalent
     mode='structural'  → только structural
     mode='both'  → явный полный набор (эквивалентно mode=None)
+
+    STATIC CALL VALIDATION запускается ПОСЛЕ каждого батча в режиме FULL.
+    Это гарантирует, что висячий вызов не пройдёт незамеченным.
     """
     both_funcs = {
         "B1": audit_b1_both,
@@ -2273,7 +2295,26 @@ def dispatch_batch(batch, mode=None):
         print(f"\n{'=' * 70}")
         print(f"DISPATCH: batch={batch} mode=FULL (equivalent + structural + gates)")
         print(f"{'=' * 70}")
-        return func()
+
+        # 1. Запустить батчевую проверку
+        rc_batch = func()
+
+        # 2. STATIC CALL VALIDATION — обязательный гейт для FULL режима
+        print(f"\n{'=' * 70}")
+        print(f"GATE SUMMARY for batch={batch}:")
+        static_rc = audit_static_call_validation()
+        if static_rc == 0:
+            print("\nGATES: equivalent/structural/LOST CALLS + STATIC CALL VALIDATION")
+        else:
+            print("\nGATES: equivalent/structural/LOST CALLS + STATIC CALL VALIDATION FAIL")
+        print(f"{'=' * 70}\n")
+
+        # 3. Вернуть результат: fail если любой гейт упал
+        if rc_batch != 0:
+            print(f"BATCH {batch} returned rc={rc_batch} (batch checks failed)")
+        if static_rc != 0:
+            print(f"BATCH {batch} STATIC CALL VALIDATION failed")
+        return rc_batch if rc_batch != 0 else static_rc
 
     if mode == "equivalent":
         # Явное сужение: только equivalent
@@ -3193,15 +3234,6 @@ def audit_b3():
         print("B3 AUDIT FAILED")
     print("=" * 70)
 
-    # 6. Статическая проверка вызовов
-    print("")
-    static_rc = audit_static_call_validation()
-    if static_rc == 0:
-        print("STATIC CALL VALIDATION: PASSED")
-    else:
-        print("STATIC CALL VALIDATION: FAILED")
-        return static_rc
-
     return 0 if all_ok else 1
 
 
@@ -3442,8 +3474,7 @@ def audit_b4():
     else:
         print("B4 AUDIT FAILED")
     print("=" * 70)
-    static_rc = audit_static_call_validation()
-    return 0 if static_rc == 0 and all_ok else 1
+    return 0 if all_ok else 1
 
 
 def audit_b5():
@@ -3785,19 +3816,16 @@ def audit_b6():
     else:
         print("  OK")
 
-    # GATE 5: STATIC CALL VALIDATION
-    static_rc = audit_static_call_validation()
-
     print("")
     print("B6 AUDIT SUMMARY: " + str(checked_pairs) + " pairs checked, " +
           str(failures) + " failures")
     print("checked_pairs=" + str(checked_pairs) + " / " + str(total_pairs))
-    if all_ok and static_rc == 0:
+    if all_ok:
         print("B6 AUDIT PASSED")
     else:
         print("B6 AUDIT FAILED")
     print("=" * 70)
-    return 0 if all_ok and static_rc == 0 else 1
+    return 0 if all_ok else 1
 
 
 def audit_b7_equivalent():
@@ -3906,16 +3934,11 @@ def audit_static_call_validation():
     all_ok = True
     failures = 0
 
-    # --- 1. Удалённые методы (B1..B11) — собираем автоматически из both_funcs ---
+    # --- 1. Удалённые методы (B1..B11) — собираем автоматически из BATCH_REGISTRY ---
     # Это гарантирует, что ни один батч не будет забыт (см. ловушку B7.4 и дефолт)
     removed_methods = set()
-    _all_batches_for_validation = [
-        BATCH_B1, BATCH_B2, BATCH_B2_1, BATCH_B3, BATCH_B4,
-        BATCH_B5, BATCH_B6, BATCH_B7, BATCH_B8, BATCH_B9,
-        BATCH_B10, BATCH_B11,
-    ]
-    for batch in _all_batches_for_validation:
-        for pair in batch:
+    for batch_name, batch_list in BATCH_REGISTRY.items():
+        for pair in batch_list:
             removed_methods.add(pair.old_name)
 
     print("  removed_methods (" + str(len(removed_methods)) + "): " + ", ".join(sorted(removed_methods)))
