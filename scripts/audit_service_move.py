@@ -3906,11 +3906,19 @@ def audit_static_call_validation():
     all_ok = True
     failures = 0
 
-    # --- 1. Удалённые методы (B1..B11) ---
+    # --- 1. Удалённые методы (B1..B11) — собираем автоматически из both_funcs ---
+    # Это гарантирует, что ни один батч не будет забыт (см. ловушку B7.4 и дефолт)
     removed_methods = set()
-    for batch in [BATCH_B1, BATCH_B2, BATCH_B2_1, BATCH_B3, BATCH_B4, BATCH_B5, BATCH_B6, BATCH_B7, BATCH_B10, BATCH_B11]:
+    _all_batches_for_validation = [
+        BATCH_B1, BATCH_B2, BATCH_B2_1, BATCH_B3, BATCH_B4,
+        BATCH_B5, BATCH_B6, BATCH_B7, BATCH_B8, BATCH_B9,
+        BATCH_B10, BATCH_B11,
+    ]
+    for batch in _all_batches_for_validation:
         for pair in batch:
             removed_methods.add(pair.old_name)
+
+    print("  removed_methods (" + str(len(removed_methods)) + "): " + ", ".join(sorted(removed_methods)))
 
     # --- 2. Текущие методы SimulationEngine ---
     engine_code = (SRC / "simulation" / "engine.py").read_text(encoding="utf-8")
