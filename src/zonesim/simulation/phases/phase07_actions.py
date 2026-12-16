@@ -44,6 +44,7 @@ from zonesim.monsters.behavior import phase4_monster_intentions
 from zonesim.monsters.feeding import process_monster_feeding
 from zonesim.monsters.rest import process_monster_rest
 from zonesim.economy.trader import process_distress_signals, aid_distress_group
+from zonesim.relations.distress import active_distress_for
 from zonesim.needs.sleep import sleep_tick
 from zonesim.needs.healing import rest_tick, base_heal_tick
 from zonesim.anomalies.research import research_tick
@@ -109,7 +110,7 @@ def run_phase7_actions(ctx: SimulationContext) -> None:
     for group in state.human_groups.values():
         if group.id in acted_groups or group.intention != HELP:
             continue
-        distress = engine._active_distress_for(group, hour)
+        distress = active_distress_for(state, group, hour)
         members = active_members(state, group)
         if distress is None or not members:
             continue
