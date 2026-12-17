@@ -3,7 +3,7 @@
 Этап 3, Промпт 3.3 (корректировка): полная инвентаризация всех уникальных
 методов SimulationEngine для последующего извлечения фаз и сервисов (§20.2 ТЗ).
 
-**Файл:** `src/zonesim/simulation/engine.py` (3783 строки, 124 метода)
+**Файл:** `src/zonesim/simulation/engine.py` (403 строки, 7 методов)
 **Покрытие:** 100% уникальных методов (по одному разу каждый)
 **Этап 3, Промпт 3.7C:** обновление после извлечения фаз 0–7 в `simulation/phases/phaseNN_*.py`.
 
@@ -121,33 +121,32 @@
 | 109 | _base_heal_tick | 3199 | needs/healing | Лечение на базе фракции | needs/healing.py | 7 |
 | 110 | _research_tick | 3215 | needs/research | Исследование аномалий | needs/research.py | 7 |
 | 111 | _give_artifact | 3273 | needs/artifact | Получение артефакта после исследования | needs/artifact.py | 7 |
-| 112 | _process_artifact_sales | 3291 | economy/trader | Продажа артефактов NPC | economy/trader.py | 7 |
-| 113 | _exit_tick | 3357 | needs/exit | Попытка покинуть Зону | needs/exit.py | 7 |
-| 114 | _set_unconscious_or_dead | 3373 | combat/results | Установка состояния смерть/бессознательность | combat/results.py | 7 |
-| 115 | _execute_battles | 3385 | combat/execution | Выполнение запланированных боёв | combat/execution.py | 7 |
-| 116 | _apply_battle_result | 3441 | combat/results | Применение результата боя | combat/results.py | 7 |
-| 117 | _stale_shelter_occupied_knowledge | 3650 | world/shelter | Устаревание знания об укрытии | world/shelter.py | 7 |
-| 118 | _damage_carried_valuables | 3672 | combat/loot | Порча ценностей при бою | combat/loot.py | 7 |
-| 119 | _create_corpse | 3692 | combat/loot | Создание трупа | combat/loot.py | 7 |
-| 120 | _process_corpse_action | 3716 | combat/loot | Действия с трупами | combat/loot.py | 7 |
-| 121 | _process_monster_feeding | 3569 | monsters/feeding | Кормление монстров | monsters/feeding.py | 7 |
-| 122 | _process_monster_rest | 3594 | monsters/rest | Отдых монстров после еды | monsters/rest.py | 7 |
-| 123 | _process_destroy_anomaly | 3413 | actions/destroy | Уничтожение аномалии | actions/destroy.py | 7 |
-| 124 | _process_capture_monster | 3503 | actions/capture | Захват монстра | actions/capture.py | 7 |
-| 125 | _has_strict_comfort | 3588 | needs/comfort | Strict comfort для invariant | needs/comfort.py | 4, 7 |
-| 126 | _phase8_environment | 3638 | phase/8_environment | Точка входа фазы 8: воздействие среды | phases/phase8_environment.py | 8 |
-| 127 | _process_artifact_formations | 3668 | anomalies/artifact | Образование артефактов | anomalies/artifact.py | 2 |
-| 128 | _phase9_consequences | 3692 | phase/9_consequences | Точка входа фазы 9: последствия | phases/phase9_consequences.py | 9 |
-| 129 | _process_daily_export | 3704 | economy/export | Ежедневный экспорт артефактов | economy/export.py | 9 |
-| 130 | _phase10_report | 3752 | phase/10_report | Автосохранение + отчёт | phases/phase10_report.py | 10 |
-| 131 | get_state_summary | 3766 | core/summary | Сводка состояния для UI/журнала | engine.py | 10 |
+| 112 | _exit_tick | 3357 | needs/exit | Попытка покинуть Зону | needs/exit.py | 7 |
+| 113 | _set_unconscious_or_dead | 3373 | combat/results | Установка состояния смерть/бессознательность | combat/results.py | 7 |
+| 114 | _execute_battles | 3385 | combat/execution | Выполнение запланированных боёв | combat/execution.py | 7 |
+| 115 | _apply_battle_result | 3441 | combat/results | Применение результата боя | combat/results.py | 7 |
+| 116 | _stale_shelter_occupied_knowledge | 3650 | world/shelter | Устаревание знания об укрытии | world/shelter.py | 7 |
+| 117 | _damage_carried_valuables | 3672 | combat/loot | Порча ценностей при бою | combat/loot.py | 7 |
+| 118 | _create_corpse | 3692 | combat/loot | Создание трупа | combat/loot.py | 7 |
+| 119 | _process_corpse_action | 3716 | combat/loot | Действия с трупами | combat/loot.py | 7 |
+| 120 | _process_monster_feeding | 3569 | monsters/feeding | Кормление монстров | monsters/feeding.py | 7 |
+| 121 | _process_monster_rest | 3594 | monsters/rest | Отдых монстров после еды | monsters/rest.py | 7 |
+| 122 | _process_destroy_anomaly | 3413 | actions/destroy | Уничтожение аномалии | actions/destroy.py | 7 |
+| 123 | _process_capture_monster | 3503 | actions/capture | Захват монстра | actions/capture.py | 7 |
+| 124 | _has_strict_comfort | 3588 | needs/comfort | Strict comfort для invariant | needs/comfort.py | 4, 7 |
+| 125 | _phase8_environment | 3638 | phase/8_environment | Точка входа фазы 8: воздействие среды | phases/phase8_environment.py | 8 |
+| 126 | _process_artifact_formations | 3668 | anomalies/artifact | Образование артефактов | anomalies/artifact.py | 2 |
+| 127 | _phase9_consequences | 3692 | phase/9_consequences | Точка входа фазы 9: последствия | phases/phase9_consequences.py | 9 |
+| 128 | _process_daily_export | 3704 | economy/export | Ежедневный экспорт артефактов | economy/export.py | 9 |
+| 129 | _phase10_report | 3752 | phase/10_report | Автосохранение + отчёт | phases/phase10_report.py | 10 |
+| 130 | get_state_summary | 3766 | core/summary | Сводка состояния для UI/журнала | engine.py | 10 |
 
 ## Сводная статистика по категориям
 
 | Категория | Методов |
 |---|---|
 | world | 39 |
-| economy | 16 |
+| economy | 15 |
 | combat | 15 |
 | anomalies | 12 |
 | phase | 3 |
@@ -159,7 +158,7 @@
 | monsters | 4 |
 | worldgen | 1 |
 | ai | 1 |
-| **ИТОГО** | **124** |
+| **ИТОГО** | **123** |
 
 ## Целевая структура модулей (соответствие ТЗ §20.2)
 

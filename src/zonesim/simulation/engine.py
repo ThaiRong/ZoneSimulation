@@ -86,7 +86,7 @@ from zonesim.economy.trader import (
     process_rest_exchanges, exchange_knowledge, barter_groups,
 )
 from zonesim.economy.pricing import (
-    trade_price, calculate_sell_price, get_type_multiplier, calculate_stock_multiplier,
+    trade_price,
 )
 from zonesim.economy.export import process_daily_export
 from zonesim.relations.snapshot import save_relation_snapshot
@@ -379,72 +379,7 @@ class SimulationEngine:
 
     # --- Вспомогательные методы намерений ---
     # _unconscious_tick вынесен в needs/unconscious.py (B11)
-
-    def _process_artifact_sales(self, hour: int) -> None:
-        """Продажа артефактов торговцу по формулам §16.3.
-
-        Если NPC находится в секторе стационарного торговца и имеет артефакты,
-        артефакт автоматически предлагается на продажу по цене:
-        SellPrice = BasePrice × StockMultiplier × TypeMultiplier.
-        """
-        for trader in self.state.stationary_humans:
-            if trader.stationary_role != "trader" or trader.status != EntityStatus.ACTIVE:
-                continue
-            trader_sector = trader.sector_id
-            # Ищем мобильных NPC в секторе торговца
-            for npc in self.state.humans:
-                if npc.status != EntityStatus.ACTIVE or npc.sector_id != trader_sector:
-                    continue
-                # NPC продает все артефакты
-                for art_id in list(npc.artifacts):
-                    art = next(
-                        (a for a in self.state.artifacts.artifacts if a.id == art_id),
-                        None,
-                    )
-                    if art is None:
-                        continue
-                    # Рассчитываем цену по формуле §16.3
-                    base_price = 200.0  # базовая цена артефакта
-                    type_multiplier = 3.0  # TYPE_MULTIPLIERS["artifact"]
-                    current_stock = sum(
-                        1 for a in self.state.artifacts.artifacts if a.discovered
-                    )
-                    target_stock = 5
-                    stock_mult = calculate_stock_multiplier(current_stock, target_stock)
-                    sell_price = round(
-                        base_price * stock_mult * type_multiplier, 2
-                    )
-                    # Проверяем деньги у NPC
-                    if npc.money < sell_price:
-                        continue
-                    # Транзакция
-                    npc.money -= int(sell_price)
-                    trader.money += int(sell_price)
-                    npc.artifacts.remove(art_id)
-                    # Удаляем предмет из инвентаря
-                    for item_id in list(npc.inventory):
-                        item = self.state.items.get(item_id)
-                        if item and item.properties.get("artifact_id") == art_id:
-                            npc.inventory.remove(item_id)
-                            self.state.items.pop(item_id, None)
-                            break
-                    self.state.news_manager.create_event(
-                        hour=hour,
-                        minute=0,
-                        sector_id=trader_sector,
-                        event_type="artifact_sale",
-                        participants=[npc.id, trader.id],
-                        result="sold",
-                        importance=25,
-                        summary=f"NPC {npc.id} продал артефакт ({art.rarity}) торговцу {trader.id} за {int(sell_price)}",
-                        details={
-                            "artifact_id": art_id,
-                            "rarity": art.rarity,
-                            "price": sell_price,
-                        },
-                    )
-                    # Лимит 1 артефакт в час на торговца- NPC
-                    break
+    # _process_artifact_sales удалён (B10.5): артефакт — предмет, общая экономика
 
     # _process_artifact_formations вынесен в anomalies/artifact.py (B11)
 

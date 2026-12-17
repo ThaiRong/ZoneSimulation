@@ -1531,13 +1531,12 @@ pytest tests/test_engine_characterization.py -q → 12 passed
 | 5 | `_generate_world` | 191 | orchestrator | Генерация мира — оркестратор, нет копии |
 | 6 | `simulate_hour` | 340 | orchestrator | Главный почасовой цикл — 11 фаз |
 | 7 | `get_state_summary` | 450 | orchestrator | Сводка состояния для UI/журнала |
-| 8 | `_process_artifact_sales` | 382 | dead code | 65 строк, 9 ветвлений, 0 вызовов — мёртвый |
 
-**Итого живых методов: 6** (lifecycle×4 + orchestrator×2 + dead×1).
+**Итого методов: 7** (lifecycle×4 + orchestrator×2 + dead×0).
 
 ## Габариты
 
-- **engine.py:** 468 строк (было 558 до B10, 106 методов → 9 методов)
+- **engine.py:** 403 строки (было 468 после B10/B11, 9 методов → 7 методов, B10.5: −65 строк)
 - **needs/unconscious.py:** 48 строк (новый модуль, B11)
 - **anomalies/artifact.py:** 156 строк (+26 строк, B11)
 - **relations/distress.py:** 28 строк (новый модуль, B11)
@@ -1555,8 +1554,27 @@ pytest tests/test_engine_characterization.py -q → 12 passed
 
 ## Техдолг
 
-1. **_process_artifact_sales** (65 строк) — мёртвый код, 0 вызовов. Предложение: оставить, пометить как `# TODO: удалить (B12)`. Не удалять без согласования.
-2. **_generate_world** — оркестратор без копии. Не выносить, это core-логика инициализации.
+1. **_generate_world** — оркестратор без копии. Не выносить, это core-логика инициализации.
+
+### B10.5 — удаление _process_artifact_sales
+
+Решение владельца (дословно):
+> «Артефакт является предметом с относительно высокой ценностью, но всё же
+> предметом. Продажа и покупка предметов — часть экономики, поэтому отдельный
+> процесс для продажи не нужен. Аналогично и для случая, когда артефакт является
+> предметом для квеста.»
+
+Обоснование: `sell_loot` (trader.py:203) включает `ItemType.ARTIFACT` в кортеж `sellable`;
+`barter_groups` (trader.py:566) также включает. `_process_artifact_sales` — мёртвый код
+(65 строк, 9 ветвлений, 0 вызовов в src/ и tests/). Удалён. Продажа артефактов остаётся
+реализованной через общий путь предметов.
+
+Регрессионное доказательство: существующие тесты `test_sell_happens_before_purchase`
+(test_rest_trade.py) и `test_barter_valuables_between_resting_groups` (test_rest_trade.py)
+подтверждают: артефакт проходит общий путь купли-продажи.
+
+Правило (§3): «Артефакт — предмет. Отдельных процессов продажи/покупки артефактов и
+квестовых предметов не вводить; использовать общую экономику предметов».
 
 ## Статус аудита
 
@@ -1609,12 +1627,14 @@ pytest tests/test_engine_characterization.py -q → 12 passed
 ### Исключения
 
 - **generate_world:** ACCEPTED DEVIATION — оркестратор без копии. Вызывается из `__init__`, возвращает dict с sector/human/monster/anomaly. Не выносится.
-- **_process_artifact_sales:** Мёртвый код (0 вызовов). Оставить в engine.py как техдолг. Не удалять без согласования.
+- **_process_artifact_sales:** УДАЛЕНО (B10.5). Мёртвый код (0 вызовов, 65 строк). Продажа артефактов через `sell_loot` (trader.py:203). Решение владельца записано в техдолг.
 - **_base_heal_tick B10:** NEW adds `cache = home_cache if home_cache is not None else {}` line. Line shift: old[0] → new[1]. Documented as ACCEPTED DEVIATION.
 
 ### Детерминизм
 
 - `tests/test_engine_characterization.py`: **12 passed** (3 seed × 4 теста + save/load).
 - `tests/test_distress_regression.py`: **3 passed** (регрессия на active_distress_for).
+- `tests/test_rest_trade.py`: **11 passed** (включая `test_sell_happens_before_purchase` — артефакт продан через `sell_loot`, `test_barter_valuables_between_resting_groups` — артефакт обменён через `barter_groups`). B10.5 регрессия.
 - SHA256 baseline: febae09ef46cc7ce / 681f47ddc8103918 / aec39f13625cae13 — совпадают.
 - Счётчики 240h: бои, трупы, погибшие, деньги, знания, новости — совпадают.
+- Полная проверка: **648 passed, 1 skipped, 4 xfailed** (B10.5: поведение нейтрально).
