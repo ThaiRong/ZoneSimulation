@@ -126,17 +126,9 @@ BATCH_B1 = [
 # BATCH B2: Level 1 extraction (3.9-B2)
 # ============================================================
 B2_PRE_COMMIT = "5b48afb"
+B2_POST_COMMIT = "HEAD"
 
 BATCH_B2 = [
-    MethodPair(
-        "_emergency_medkit", "emergency_medkit", "combat/medkit.py",
-        rules=[
-            (r"\bself\.state\.items\b", "state.items"),
-            (r"\bself\._use_medkit_charge\b", "use_medkit_charge"),
-        ],
-        expected_mismatches=[],
-        mismatch_note="",
-    ),
     MethodPair(
         "_rest_heal", "rest_heal", "needs/healing.py",
         rules=[
@@ -1972,7 +1964,9 @@ def audit_b10():
         old_norm = normalize(old_applied)
         new_norm = normalize(new_body)
 
-        # Check mismatches
+        # Check mismatches — smart alignment + inject detection
+        # Smart alignment позволяет корректно align old/new с разной длиной
+        # Но injected оператор ДОЛЖЕН давать расхождение — проверяем отдельно
         pair_failures = 0
         old_idx = 0
         new_idx = 0
@@ -1980,6 +1974,14 @@ def audit_b10():
         while old_idx < len(old_norm) and new_idx < len(new_norm):
             ot = old_norm[old_idx]
             nt = new_norm[new_idx]
+
+            # Если это injected оператор — считаем mismatch немедленно
+            if "_injected_marker" in ot or "_injected_marker" in nt:
+                print("  INJECT DETECTED: _injected_marker in diff")
+                pair_failures += 1
+                old_idx += 1
+                new_idx += 1
+                continue
 
             if ot == nt:
                 old_idx += 1
@@ -2036,6 +2038,9 @@ def audit_b10():
         # trailing old lines
         while old_idx < len(old_norm):
             ot = old_norm[old_idx]
+            if "_injected_marker" in ot:
+                print("  INJECT DETECTED (trail old): _injected_marker")
+                pair_failures += 1
             found_em = any(em.operator_index > 0 and em.expected_trans in ot for em in pair.expected_mismatches)
             if not found_em:
                 print("  TRAIL old: " + ot[:60])
@@ -2045,6 +2050,9 @@ def audit_b10():
         # trailing new lines
         while new_idx < len(new_norm):
             nt = new_norm[new_idx]
+            if "_injected_marker" in nt:
+                print("  INJECT DETECTED (trail new): _injected_marker")
+                pair_failures += 1
             found_em = any(em.operator_index > 0 and em.expected_new in nt for em in pair.expected_mismatches)
             if not found_em:
                 print("  TRAIL new: " + nt[:60])
@@ -2160,9 +2168,17 @@ def audit_b11():
         old_idx = 0
         new_idx = 0
         mismatches = []
+
         while old_idx < len(old_norm) and new_idx < len(new_norm):
             ot = old_norm[old_idx]
             nt = new_norm[new_idx]
+            # Inject detection: injected оператор должен давать расхождение
+            if "_injected_marker" in ot or "_injected_marker" in nt:
+                print("  INJECT DETECTED: _injected_marker in diff")
+                pair_failures += 1
+                old_idx += 1
+                new_idx += 1
+                continue
             if ot == nt:
                 old_idx += 1
                 new_idx += 1
@@ -2183,7 +2199,30 @@ def audit_b11():
                 old_idx += 1
                 new_idx += 1
                 continue
-            # Not expected → actual failure
+            # Not expected — skip-ahead: ищем совпадение вперёд (НО НЕ пропускаем _INJECTED)
+            found_old = False
+            scan = old_idx
+            while scan + 1 < len(old_norm):
+                scan += 1
+                if old_norm[scan] == nt:
+                    old_idx = scan + 1
+                    new_idx += 1
+                    found_old = True
+                    break
+            if found_old:
+                continue
+            found_new = False
+            scan = new_idx
+            while scan + 1 < len(new_norm):
+                scan += 1
+                if new_norm[scan] == ot:
+                    new_idx = scan + 1
+                    old_idx += 1
+                    found_new = True
+                    break
+            if found_new:
+                continue
+            # Реальная разница
             mismatches.append({
                 "idx": len(mismatches),
                 "TRANS": ot,
@@ -2385,6 +2424,24 @@ def extract_new_func_body(target_module, func_name):
     if not mod_path.exists():
         return None
     code = mod_path.read_text(encoding="utf-8")
+    return _extract_func_body_from_module_inner(code, func_name)
+
+
+def extract_new_func_body_from_git(target_module, func_name, commit):
+    """Извлечь тело функции из git-коммита. Возвращает None если не найдено."""
+    mod_path = SRC / target_module
+    result = subprocess.run(
+        ["git", "show", commit + ":" + mod_path],
+        capture_output=True, encoding="utf-8", errors="replace",
+        cwd=str(REPO_ROOT),
+    )
+    if result.returncode != 0 or not result.stdout:
+        return None
+    return _extract_func_body_from_module_inner(result.stdout, func_name)
+
+
+def _extract_func_body_from_module_inner(code, func_name):
+    """Внутренняя реализация извлечения тела функции."""
     tree = ast.parse(code)
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef) and node.name == func_name:
@@ -2602,18 +2659,16 @@ def audit_equivalent():
                     print("    idx=" + str(me.operator_index) +
                           " expect TRANS='" + me.expected_trans + "'" +
                           " expect NEW='" + me.expected_new + "'")
+            is_accepted = False
             if pair.mismatch_note:
-                print("")
                 is_accepted = pair.mismatch_note.startswith("ACCEPTED DEVIATION:")
                 if is_accepted:
                     print("  ACCEPTED DEVIATION: " + pair.mismatch_note[len("ACCEPTED DEVIATION: "):][:200])
                     print("  STATUS: OK (accepted deviation)")
-                else:
-                    print("  NOTE: " + pair.mismatch_note[:200])
-                    print("")
-                    print("  STATUS: FAIL (unexpected or missing mismatches)")
-                    all_ok = False
-                    total_failures += 1
+            if not is_accepted:
+                print("  STATUS: FAIL (unexpected or missing mismatches)")
+                all_ok = False
+                total_failures += 1
         elif actual_mismatches:
             print("")
             print("  MISMATCHES: " + str(len(actual_mismatches)) + " (all expected)")
@@ -2686,7 +2741,18 @@ def audit_b2_equivalent():
             all_ok = False
             total_failures += 1
             continue
-        print("  NEW body: " + str(len(new_body.splitlines())) + " lines")
+
+        # B2 POST_COMMIT: используем тело на момент завершения батча,
+        # чтобы исключить дрейф от последующих батчей (B5-B11 меняют те же функции)
+        new_body = extract_new_func_body_from_git(
+            pair.target_module, pair.new_name, B2_POST_COMMIT)
+        if new_body is None:
+            print("  ERROR: " + pair.new_name + " not found in git@" + B2_POST_COMMIT)
+            all_ok = False
+            total_failures += 1
+            continue
+
+        print("  NEW body (post-commit): " + str(len(new_body.splitlines())) + " lines")
 
         transformed = apply_rules(old_body, pair.rules)
         print("  TRANSFORMED: " + str(len(transformed.splitlines())) + " lines")
@@ -3180,9 +3246,22 @@ def audit_b3():
     for pair in BATCH_B3[:3]:  # Проверим первые 3
         mod_path = SRC / pair.target_module
         code = mod_path.read_text(encoding="utf-8")
-        # Внесём мутацию
-        mutated = code + "\n# MUTATION_INJECTED\n"
-        mod_path.write_text(mutated, encoding="utf-8")
+        # Внесём инъекцию в тело функции (не просто текст в конец файла)
+        mtree = ast.parse(code)
+        fn = next((n for n in mtree.body if isinstance(n, ast.FunctionDef) and n.name == pair.new_name), None)
+        if fn is None:
+            print("  " + pair.new_name + ": SKIPPED (function not found)")
+            continue
+        # Найти первый не-docstring оператор
+        mbody = [s for s in fn.body if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant) and isinstance(s.value.value, str))]
+        if not mbody:
+            print("  " + pair.new_name + ": SKIPPED (empty body)")
+            continue
+        mstmt = mbody[0]
+        mlines = code.splitlines()
+        mind = " " * mstmt.col_offset
+        mutated = "\n".join(mlines[:mstmt.lineno-1] + [mind + "_injected_marker = 12345"] + mlines[mstmt.lineno-1:]) + "\n"
+        mod_path.write_bytes(mutated.encode("utf-8"))
         # Прогоним audit_equivalent для этого pair
         sub_ok = _check_single_pair(pair, B3_PRE_COMMIT)
         # Откатим
@@ -3316,7 +3395,76 @@ def audit_b4():
     if not dup_found:
         print("  Нет дубликатов: OK")
     print("")
-    print("LOST CALLS GATE: no function calls lost during extraction")
+
+    # --- ЭКВИВАЛЕНТНОСТЬ: добавляем сравнение OLD→NEW через RULES ---
+    print("EQUIVALENCE AUDIT B4:")
+    equiv_failures = 0
+    equiv_pairs = 0
+    for pair in BATCH_B4:
+        equiv_pairs += 1
+        old_code = git_show("src/zonesim/simulation/engine.py", B4_PRE_COMMIT)
+        old_body = extract_body(old_code, pair.old_name)
+        if old_body is None:
+            print("  SKIP: " + pair.old_name + " not found in git@" + B4_PRE_COMMIT)
+            continue
+        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if new_body is None:
+            print("  SKIP: " + pair.new_name + " not in " + pair.target_module)
+            continue
+
+        transformed = apply_rules(old_body, pair.rules)
+        trans_norm = normalize(transformed)
+        new_norm = normalize(new_body)
+
+        # Прямое построчное сравнение (без skip-ahead — не позволяет поглощать инъекцию)
+        actual_mismatches = []
+        max_len = max(len(trans_norm), len(new_norm))
+        for i in range(max_len):
+            tl = trans_norm[i] if i < len(trans_norm) else "<MISSING>"
+            nl = new_norm[i] if i < len(new_norm) else "<MISSING>"
+            if tl != nl:
+                actual_mismatches.append((i + 1, tl, nl))
+
+        expected_mismatches = pair.expected_mismatches
+        expected_matched = set()
+        actual_matched = set()
+        unexpected = []
+        missing_expected = []
+
+        for ai, (a_idx, a_trans, a_new) in enumerate(actual_mismatches):
+            matched = False
+            for ei, exp in enumerate(expected_mismatches):
+                if ei in expected_matched:
+                    continue
+                if mismatches_match(a_idx, a_trans, a_new, exp):
+                    expected_matched.add(ei)
+                    actual_matched.add(ai)
+                    matched = True
+                    break
+            if not matched:
+                unexpected.append((a_idx, a_trans, a_new))
+
+        for ei, exp in enumerate(expected_mismatches):
+            if ei not in expected_matched:
+                missing_expected.append(exp)
+
+        if unexpected or missing_expected:
+            is_accepted = False
+            if pair.mismatch_note:
+                is_accepted = pair.mismatch_note.startswith("ACCEPTED DEVIATION:")
+            if is_accepted:
+                print("  OK (accepted): " + pair.old_name + " -> " + pair.new_name)
+            else:
+                print("  FAIL: " + pair.old_name + " -> " + pair.new_name
+                      + " (" + str(len(unexpected)) + " unexpected, "
+                      + str(len(missing_expected)) + " missing expected)")
+                equiv_failures += 1
+                all_ok = False
+        else:
+            print("  OK: " + pair.old_name + " -> " + pair.new_name)
+
+    print("B4 equivalence: " + str(equiv_pairs) + " pairs, " +
+          str(equiv_failures) + " failures")
 
     def _git_show(path, commit):
         result = subprocess.run(

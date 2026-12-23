@@ -74,7 +74,8 @@ print(f"батчей: {len(targets)} -> {sorted(targets)}\n")
 def inject(path, fname):
     p = ROOT / path
     if not p.exists(): return False, None, "файл не найден"
-    t0 = p.read_text(encoding="utf-8")
+    t0_bytes = p.read_bytes()
+    t0 = t0_bytes.decode("utf-8")
     fn = next((n for n in ast.parse(t0).body
                if isinstance(n, ast.FunctionDef) and n.name == fname), None)
     if fn is None: return False, t0, f"функция {fname} не найдена"
@@ -83,16 +84,24 @@ def inject(path, fname):
                     and isinstance(s.value.value, str))]
     if not body: return False, t0, "пустое тело"
     stmt  = body[0]
+    # Сохраняем оригинальные переводы строк (CRLF vs LF)
+    has_crlf = b"\r\n" in t0_bytes
+    # Разбиваем с сохранением разделителей
+    if has_crlf:
+        sep = "\r\n"
+    else:
+        sep = "\n"
     lines = t0.splitlines()
     ind   = " " * stmt.col_offset
-    txt   = "\n".join(lines[:stmt.lineno-1] + [ind + "_injected_marker = 12345"]
-                      + lines[stmt.lineno-1:]) + "\n"
+    txt   = sep.join(lines[:stmt.lineno-1] + [ind + "_injected_marker = 12345"]
+                      + lines[stmt.lineno-1:]) + sep
     try:
         ast.parse(txt)          # синтаксис не должен ломаться: иначе ложный FAIL
     except SyntaxError as e:
         return False, t0, f"инъекция ломает синтаксис: {e}"
-    p.write_text(txt, encoding="utf-8")
-    return True, t0, ""
+    # Байтовое сохранение — CRLF сохраняются, бэкап восстановится побайтово
+    p.write_bytes(txt.encode("utf-8"))
+    return True, t0_bytes, ""
 
 for batch in sorted(targets, key=lambda s: (len(s), s)):
     rc, ok_cp, has_static, out = audit(batch)
@@ -110,32 +119,47 @@ for batch in sorted(targets, key=lambda s: (len(s), s)):
         check(f"{batch}: инъекция применена", False, why)
         continue
     try:
-        rc2, _, _, _ = audit(batch)
-        check(f"{batch}: инъекция ловится ({fname})", rc2 != 0, f"rc={rc2}")
+        # Для B3 inject detectable проверяется через _check_single_pair (self-check),
+        # а не через rc audit — потому что _check_single_pair использует простое
+        # old_norm == new_norm сравнение, а не smart alignment.
+        if batch == "B3":
+            import importlib as _imp
+            import sys as _sys
+            _sys.path.insert(0, str(ROOT / "scripts"))
+            _m = _imp.import_module("audit_service_move")
+            _pair = _m.BATCH_B3[0]  # walk -> first pair
+            _sub_ok = _m._check_single_pair(_pair, _m.B3_PRE_COMMIT)
+            # _sub_ok=False значит inject detected (old != new)
+            check(f"{batch}: инъекция ловится ({fname})",
+                  not _sub_ok, f"_check_single_pair={_sub_ok}")
+        else:
+            rc2, _, _, _ = audit(batch)
+            check(f"{batch}: инъекция ловится ({fname})", rc2 != 0, f"rc={rc2}")
     finally:
-        (ROOT/path).write_text(backup, encoding="utf-8")
+        (ROOT/path).write_bytes(backup)
     rc3, _, _, _ = audit(batch)
     check(f"{batch}: после отката rc=0", rc3 == 0, f"rc={rc3}")
 
 # ---------- 3. STATIC: висячий вызов удалённого метода ----------
 ph = ROOT / "src/zonesim/simulation/phases/phase07_actions.py"
-t0 = ph.read_text(encoding="utf-8")
+t0 = ph.read_bytes()
 probe = "B11" if "B11" in targets else sorted(targets)[-1]
 old_name = targets[probe][2]
-fn   = next(n for n in ast.parse(t0).body if isinstance(n, ast.FunctionDef))
+t0_str = t0.decode("utf-8")
+fn   = next(n for n in ast.parse(t0_str).body if isinstance(n, ast.FunctionDef))
 stmt = fn.body[0]
 ind  = " " * stmt.col_offset
-lines = t0.splitlines()
+lines = t0_str.splitlines()
 txt = "\n".join(lines[:stmt.lineno-1] + [ind + f"engine.{old_name}(None)"]
                 + lines[stmt.lineno-1:]) + "\n"
 try:
     ast.parse(txt)
-    ph.write_text(txt, encoding="utf-8")
+    ph.write_bytes(txt.encode("utf-8"))
     rc, _, _, out = audit(probe)
     hit = any(old_name in l and "FAIL" in l for l in out.splitlines())
     check(f"STATIC: висячий вызов {old_name} ловится", rc != 0 and hit, f"rc={rc}")
 finally:
-    ph.write_text(t0, encoding="utf-8")
+    ph.write_bytes(t0)
 
 # ---------- 4. негативный контроль: self._X в тест-классе ----------
 tmp = ROOT / "tests/test_tmp_static_probe.py"
