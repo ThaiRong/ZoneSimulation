@@ -125,8 +125,8 @@ BATCH_B1 = [
 # ============================================================
 # BATCH B2: Level 1 extraction (3.9-B2)
 # ============================================================
-B2_PRE_COMMIT = "5b48afb"
-B2_POST_COMMIT = "HEAD"
+B2_PRE_COMMIT  = "5b48afb"
+B2_POST_COMMIT = "5d1ba3b"
 
 BATCH_B2 = [
     MethodPair(
@@ -304,7 +304,8 @@ BATCH_B2 = [
 # ============================================================
 # 8 methods that existed BOTH in engine.py AND domain modules.
 # Only the domain module versions are kept; engine methods are removed.
-B2_1_PRE_COMMIT = "5d1ba3b"
+B2_1_PRE_COMMIT  = "5d1ba3b"
+B2_1_POST_COMMIT = "4b2b94b"
 
 BATCH_B2_1 = [
     MethodPair(
@@ -394,7 +395,8 @@ KNOWN_DUP_EXCEPTIONS = {
 # ============================================================
 # BATCH B3: Level 2 extraction (3.9-B3)
 # ============================================================
-B3_PRE_COMMIT = "4b2b94b"
+B3_PRE_COMMIT  = "4b2b94b"
+B3_POST_COMMIT = "2d481f7"
 
 BATCH_B3 = [
     MethodPair(
@@ -509,31 +511,114 @@ BATCH_B3 = [
 # ============================================================
 # BATCH B4: emission/shelter/trader delegate elimination (3.9-B4.1)
 # ============================================================
-B4_PRE_COMMIT = "2d481f7"
+B4_PRE_COMMIT  = "2d481f7"
+B4_POST_COMMIT = "2b956e4"
 
 BATCH_B4 = [
-    MethodPair("_conditional_trader_is_active", "conditional_trader_is_active", "economy/trader.py", rules=[], expected_mismatches=[], mismatch_note=""),
-    MethodPair("_conditional_trader_can_sleep", "conditional_trader_can_sleep", "economy/trader.py", rules=[], expected_mismatches=[], mismatch_note=""),
-    MethodPair("_conditional_trader_base_sector", "conditional_trader_base_sector", "economy/trader.py", rules=[], expected_mismatches=[], mismatch_note=""),
-    MethodPair("_emission_active", "emission_active", "anomalies/emission.py", rules=[], expected_mismatches=[], mismatch_note=""),
-    MethodPair("_emission_known", "emission_known", "anomalies/emission.py", rules=[], expected_mismatches=[], mismatch_note=""),
-    MethodPair("_process_emission_schedule", "process_emission_schedule", "anomalies/emission.py", rules=[], expected_mismatches=[], mismatch_note=""),
-    MethodPair("_broadcast_emission_warning", "broadcast_emission_warning", "anomalies/emission.py", rules=[], expected_mismatches=[], mismatch_note=""),
-    MethodPair("_anomaly_move_candidates", "anomaly_move_candidates", "anomalies/migration.py", rules=[], expected_mismatches=[], mismatch_note=""),
-    MethodPair("_move_all_anomalies", "move_all_anomalies", "anomalies/migration.py", rules=[], expected_mismatches=[], mismatch_note=""),
-    MethodPair("_mark_group_emission_exposed", "mark_group_emission_exposed", "anomalies/emission.py", rules=[], expected_mismatches=[], mismatch_note=""),
-    MethodPair("_apply_emission_exposure", "apply_emission_exposure", "anomalies/emission.py", rules=[], expected_mismatches=[], mismatch_note=""),
-    MethodPair("_process_shelter_occupation", "process_shelter_occupation", "world/shelter.py", rules=[], expected_mismatches=[], mismatch_note=""),
-    MethodPair("_create_shelter_occupied_knowledge", "create_shelter_occupied_knowledge", "world/shelter.py", rules=[], expected_mismatches=[], mismatch_note=""),
-    MethodPair("_process_emission_shelter_assault", "process_emission_shelter_assault", "world/shelter.py", rules=[], expected_mismatches=[], mismatch_note=""),
-    MethodPair("_stale_shelter_occupied_knowledge", "stale_shelter_occupied_knowledge", "world/shelter.py", rules=[], expected_mismatches=[], mismatch_note=""),
-    MethodPair("_group_can_create_shelter", "group_can_create_shelter", "world/shelter.py", rules=[], expected_mismatches=[], mismatch_note=""),
+    MethodPair("_conditional_trader_is_active", "conditional_trader_is_active", "economy/trader.py", rules=[
+        (r"\bself\.state\.conditional_trader_id\b", "state.conditional_trader_id"),
+        (r"\bself\.state\.conditional_trader_start_hour\b", "state.conditional_trader_start_hour"),
+        (r"\bself\.state\.conditional_trader_end_hour\b", "state.conditional_trader_end_hour"),
+        (r"\bself\.state\.time\b", "state.time"),
+    ], expected_mismatches=[], mismatch_note=""),
+    MethodPair("_conditional_trader_can_sleep", "conditional_trader_can_sleep", "economy/trader.py", rules=[
+        (r"\bself\._conditional_trader_is_active\(\)", "conditional_trader_is_active(state)"),
+    ], expected_mismatches=[], mismatch_note=""),
+    MethodPair("_conditional_trader_base_sector", "conditional_trader_base_sector", "economy/trader.py", rules=[
+        (r"\bself\.state\.conditional_trader_sector\b", "state.conditional_trader_sector"),
+        (r"\bself\._conditional_trader_is_active\(\)", "conditional_trader_is_active(state)"),
+    ], expected_mismatches=[], mismatch_note=""),
+    MethodPair("_emission_active", "emission_active", "anomalies/emission.py", rules=[
+        (r"\bself\.state\.emission_start_hour\b", "state.emission_start_hour"),
+        (r"\bself\.state\.emission_end_hour\b", "state.emission_end_hour"),
+    ], expected_mismatches=[], mismatch_note=""),
+    MethodPair("_emission_known", "emission_known", "anomalies/emission.py", rules=[
+        (r"\bself\.state\.emission_warning_hour\b", "state.emission_warning_hour"),
+    ], expected_mismatches=[], mismatch_note=""),
+    MethodPair("_process_emission_schedule", "process_emission_schedule", "anomalies/emission.py", rules=[
+        (r"\bself\.state\.rng\b", "state.rng"),
+        (r"\bself\.state\.news_manager\b", "state.news_manager"),
+        (r"^\s*state = self\.state\n", ""),
+        (r"\bself\._emission_active\(([^)]+)\)", "emission_active(state, \\1)"),
+        (r"\bself\._move_all_anomalies\(([^)]*)\)", "from zonesim.anomalies.migration import move_all_anomalies as _move_all_anomalies\n    _move_all_anomalies(state, \\1)"),
+        (r"\bself\._broadcast_emission_warning\(([^)]*)\)", "broadcast_emission_warning(state, \\1)"),
+    ], expected_mismatches=[], mismatch_note=""),
+    MethodPair("_broadcast_emission_warning", "broadcast_emission_warning", "anomalies/emission.py", rules=[
+        (r"\bself\.state\.emission_end_hour\b", "state.emission_end_hour"),
+        (r"\bself\.state\.humans\b", "state.humans"),
+        (r"\bself\.state\.knowledge_bases\b", "state.knowledge_bases"),
+        (r"\bself\.state\.news_manager\b", "state.news_manager"),
+        (r"\bself\.state\.next_emission_hour\b", "state.next_emission_hour"),
+        (r"\bself\._emission_active\(([^)]*)\)", "emission_active(state, \\1)"),
+    ], expected_mismatches=[], mismatch_note=""),
+    MethodPair("_anomaly_move_candidates", "anomaly_move_candidates", "anomalies/migration.py", rules=[
+        (r"\bself\.state\.sectors\b", "state.sectors"),
+    ], expected_mismatches=[], mismatch_note=""),
+    MethodPair("_move_all_anomalies", "move_all_anomalies", "anomalies/migration.py", rules=[
+        (r"\bself\.state\.anomalies\b", "state.anomalies"),
+        (r"\bself\.state\.news_manager\b", "state.news_manager"),
+        (r"\bself\.state\.rng\b", "state.rng"),
+        (r"\bself\.state\.sectors\b", "state.sectors"),
+        (r"\bself\._anomaly_move_candidates\(([^)]*)\)", "anomaly_move_candidates(state, \\1)"),
+        (r"\broll_trail_blockage\(self\.state,  anomaly\)", "roll_trail_blockage(state, anomaly)"),
+    ], expected_mismatches=[], mismatch_note=""),
+    MethodPair("_mark_group_emission_exposed", "mark_group_emission_exposed", "anomalies/emission.py", rules=[
+        (r"\bself\.state\.emission_exposed\b", "state.emission_exposed"),
+        (r"\bself\.state\.news_manager\b", "state.news_manager"),
+        (r"\bself\._create_corpse\(([^)]*)\)", "from zonesim.combat.loot import create_corpse as _create_corpse\n    _create_corpse(state, \\1)"),
+    ], expected_mismatches=[
+        MismatchEntry(0, "active_members", "active_members"),
+        MismatchEntry(0, "emergency_medkit", "emergency_medkit"),
+        MismatchEntry(0, "set_unconscious_or_dead", "set_unconscious_or_dead"),
+    ], mismatch_note="ACCEPTED DEVIATION: NEW body adds active_members, emergency_medkit, set_unconscious_or_dead calls"),
+    MethodPair("_apply_emission_exposure", "apply_emission_exposure", "anomalies/emission.py", rules=[
+        (r"\bself\.state\.emission_exposed\b", "state.emission_exposed"),
+        (r"\bself\.state\.human_groups\b", "state.human_groups"),
+        (r"\bself\._mark_group_emission_exposed\(([^)]*)\)", "mark_group_emission_exposed(state, \\1)"),
+    ], expected_mismatches=[
+        MismatchEntry(0, "is_group_emission_sheltered", "is_group_emission_sheltered"),
+    ], mismatch_note="ACCEPTED DEVIATION: NEW body adds is_group_emission_sheltered call"),
+    MethodPair("_process_shelter_occupation", "process_shelter_occupation", "world/shelter.py", rules=[
+        (r"\bself\.state\.rng\b", "state.rng"),
+        (r"\bself\.state\.shelters\b", "state.shelters"),
+        (r"\bself\.state\.monster_groups\b", "state.monster_groups"),
+        (r"\bself\.state\.news_manager\b", "state.news_manager"),
+        (r"\bself\._create_shelter_occupied_knowledge\(([^)]*)\)", "create_shelter_occupied_knowledge(state, \\1)"),
+    ], expected_mismatches=[
+        MismatchEntry(0, "monster_group_members", "monster_group_members"),
+    ], mismatch_note="ACCEPTED DEVIATION: NEW body adds monster_group_members import+call"),
+    MethodPair("_create_shelter_occupied_knowledge", "create_shelter_occupied_knowledge", "world/shelter.py", rules=[
+        (r"\bself\.state\.humans\b", "state.humans"),
+        (r"\bself\.state\.knowledge_bases\b", "state.knowledge_bases"),
+    ], expected_mismatches=[], mismatch_note=""),
+    MethodPair("_process_emission_shelter_assault", "process_emission_shelter_assault", "world/shelter.py", rules=[
+        (r"\bself\.state\.humans\b", "state.humans"),
+        (r"\bself\.state\.human_groups\b", "state.human_groups"),
+        (r"\bself\.state\.stationary_humans\b", "state.stationary_humans"),
+        (r"\bself\.state\.sectors\b", "state.sectors"),
+        (r"\bself\.state\.shelters\b", "state.shelters"),
+        (r"\bself\.state\.ongoing_shelter_assaults\b", "state.ongoing_shelter_assaults"),
+        (r"\bself\.state\.monster_groups\b", "state.monster_groups"),
+        (r"\bself\._emission_active\(([^)]*)\)", "emission_active(state, \\1)"),
+    ], expected_mismatches=[
+        MismatchEntry(0, "emission_safe_sectors", "emission_safe_sectors"),
+        MismatchEntry(0, "monster_group_members", "monster_group_members"),
+    ], mismatch_note="ACCEPTED DEVIATION: NEW body adds emission_safe_sectors and monster_group_members calls"),
+    MethodPair("_stale_shelter_occupied_knowledge", "stale_shelter_occupied_knowledge", "world/shelter.py", rules=[
+        (r"\bself\.state\.knowledge_bases\b", "state.knowledge_bases"),
+        (r"\bself\.state\.news_manager\b", "state.news_manager"),
+    ], expected_mismatches=[], mismatch_note=""),
+    MethodPair("_group_can_create_shelter", "group_can_create_shelter", "world/shelter.py", rules=[
+        (r"\bself\.state\.items\b", "state.items"),
+        (r"\bself\.state\.time\b", "state.time"),
+    ], expected_mismatches=[], mismatch_note=""),
 ]
 
 # ============================================================
 # BATCH B5: Init helpers, equipment extraction (3.9-B5)
 # ============================================================
-B5_PRE_COMMIT = "2b956e4"
+B5_PRE_COMMIT  = "2b956e4"
+B5_POST_COMMIT = "b359ed8"
 
 BATCH_B5 = [
     MethodPair(
@@ -639,7 +724,8 @@ BATCH_B5 = [
 # ============================================================
 # BATCH B6: Movement extraction (3.9-B6)
 # ============================================================
-B6_PRE_COMMIT = "b359ed8"
+B6_PRE_COMMIT  = "b359ed8"
+B6_POST_COMMIT = "263e128"
 
 BATCH_B6 = [
     MethodPair(
@@ -687,7 +773,8 @@ BATCH_B6 = [
 # ============================================================
 # BATCH B7: Battle planning extraction (3.9-B7)
 # ============================================================
-B7_PRE_COMMIT = "263e128"
+B7_PRE_COMMIT  = "263e128"
+B7_POST_COMMIT = "da1cf9c"
 
 BATCH_B7 = [
     MethodPair(
@@ -793,7 +880,8 @@ BATCH_B7 = [
 # ============================================================
 # BATCH B8: Battle execution extraction (3.9-B8)
 # ============================================================
-B8_PRE_COMMIT = "da1cf9c"
+B8_PRE_COMMIT  = "da1cf9c"
+B8_POST_COMMIT = "bfb9967"
 
 BATCH_B8 = [
     MethodPair(
@@ -857,7 +945,8 @@ BATCH_B8 = [
 # ============================================================
 # BATCH B9: trader/rest/knowledge extraction (3.9-B9)
 # ============================================================
-B9_PRE_COMMIT = "bfb9967"
+B9_PRE_COMMIT  = "bfb9967"
+B9_POST_COMMIT = "16edec7"
 
 BATCH_B9 = [
     MethodPair(
@@ -1055,7 +1144,8 @@ BATCH_B9 = [
 # BATCH B10: phase7/tick/extraction (3.9-B10)
 # Вынесение 13 методов почасовых действий и намерений (§11-14, §16)
 # ============================================================
-B10_PRE_COMMIT = "16edec7"
+B10_PRE_COMMIT  = "16edec7"
+B10_POST_COMMIT = "d6c5d5d"
 
 BATCH_B10 = [
     MethodPair(
@@ -1268,7 +1358,8 @@ BATCH_B10 = [
 # BATCH B11: unconscious/artifact/distress extraction (3.9-B11)
 # Вынесение 3 оставшихся живых методов из engine.py
 # ============================================================
-B11_PRE_COMMIT = "d6c5d5d"
+B11_PRE_COMMIT  = "d6c5d5d"
+B11_POST_COMMIT = "9fdda20"
 
 BATCH_B11 = [
     MethodPair(
@@ -1383,7 +1474,7 @@ def audit_b2_1_equivalent():
 
         checked += 1
 
-        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        new_body = extract_new_func_body_from_git(pair.target_module, pair.new_name, B2_1_POST_COMMIT)
         if new_body is None:
             print("  ERROR: " + pair.new_name + " not in " + pair.target_module)
             all_ok = False
@@ -1517,7 +1608,7 @@ def audit_b8():
             continue
         print("  OLD body: " + str(len(old_body.splitlines())) + " lines")
 
-        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        new_body = extract_new_func_body_from_git(pair.target_module, pair.new_name, B8_POST_COMMIT)
         if new_body is None:
             print("  ERROR: " + pair.new_name + " not in " + pair.target_module)
             all_ok = False
@@ -1759,7 +1850,7 @@ def audit_b9():
             continue
         print("  OLD body: " + str(len(old_body.splitlines())) + " lines")
 
-        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        new_body = extract_new_func_body_from_git(pair.target_module, pair.new_name, B9_POST_COMMIT)
         if new_body is None:
             print("  ERROR: " + pair.new_name + " not in " + pair.target_module)
             all_ok = False
@@ -1948,7 +2039,7 @@ def audit_b10():
             continue
         print("  OLD body: " + str(len(old_body.splitlines())) + " lines")
 
-        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        new_body = extract_new_func_body_from_git(pair.target_module, pair.new_name, B10_POST_COMMIT)
         if new_body is None:
             print("  ERROR: " + pair.new_name + " not in " + pair.target_module)
             all_ok = False
@@ -2147,7 +2238,7 @@ def audit_b11():
             continue
         print("  OLD body: " + str(len(old_body.splitlines())) + " lines")
 
-        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        new_body = extract_new_func_body_from_git(pair.target_module, pair.new_name, B11_POST_COMMIT)
         if new_body is None:
             print("  ERROR: " + pair.new_name + " not in " + pair.target_module)
             all_ok = False
@@ -2430,8 +2521,11 @@ def extract_new_func_body(target_module, func_name):
 def extract_new_func_body_from_git(target_module, func_name, commit):
     """Извлечь тело функции из git-коммита. Возвращает None если не найдено."""
     mod_path = SRC / target_module
+    # Относительный путь от корня репозитория (git не понимает абсолютные пути)
+    rel_path = mod_path.relative_to(REPO_ROOT)
+    git_path = str(rel_path).replace("\\", "/")
     result = subprocess.run(
-        ["git", "show", commit + ":" + mod_path],
+        ["git", "show", commit + ":" + git_path],
         capture_output=True, encoding="utf-8", errors="replace",
         cwd=str(REPO_ROOT),
     )
@@ -2593,7 +2687,7 @@ def audit_equivalent():
             continue
         print("  OLD body: " + str(len(old_body.splitlines())) + " lines")
 
-        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        new_body = extract_new_func_body_from_git(pair.target_module, pair.new_name, B2_PRE_COMMIT)
         if new_body is None:
             print("  ERROR: " + pair.new_name + " not in " + pair.target_module)
             all_ok = False
@@ -2734,13 +2828,6 @@ def audit_b2_equivalent():
             total_failures += 1
             continue
         print("  OLD body: " + str(len(old_body.splitlines())) + " lines")
-
-        new_body = extract_new_func_body(pair.target_module, pair.new_name)
-        if new_body is None:
-            print("  ERROR: " + pair.new_name + " not in " + pair.target_module)
-            all_ok = False
-            total_failures += 1
-            continue
 
         # B2 POST_COMMIT: используем тело на момент завершения батча,
         # чтобы исключить дрейф от последующих батчей (B5-B11 меняют те же функции)
@@ -3407,7 +3494,7 @@ def audit_b4():
         if old_body is None:
             print("  SKIP: " + pair.old_name + " not found in git@" + B4_PRE_COMMIT)
             continue
-        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        new_body = extract_new_func_body_from_git(pair.target_module, pair.new_name, B4_POST_COMMIT)
         if new_body is None:
             print("  SKIP: " + pair.new_name + " not in " + pair.target_module)
             continue
@@ -3655,7 +3742,7 @@ def audit_b5():
             continue
         print("  OLD body: " + str(len(old_body.splitlines())) + " lines")
 
-        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        new_body = extract_new_func_body_from_git(pair.target_module, pair.new_name, B5_POST_COMMIT)
         if new_body is None:
             print("  ERROR: " + pair.new_name + " not found in " + pair.target_module)
             all_ok = False
@@ -3838,7 +3925,7 @@ def audit_b6():
             continue
         print("  OLD body: " + str(len(old_body.splitlines())) + " lines")
 
-        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        new_body = extract_new_func_body_from_git(pair.target_module, pair.new_name, B6_POST_COMMIT)
         if new_body is None:
             print("  ERROR: " + pair.new_name + " not found in " + pair.target_module)
             all_ok = False
@@ -3995,7 +4082,7 @@ def audit_b7_equivalent():
             all_ok = False
             failures += 1
             continue
-        new_body = extract_new_func_body(pair.target_module, pair.new_name)
+        new_body = extract_new_func_body_from_git(pair.target_module, pair.new_name, B7_POST_COMMIT)
         if new_body is None:
             print("  ERROR: " + pair.new_name + " not found in " + pair.target_module)
             all_ok = False

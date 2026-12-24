@@ -340,6 +340,33 @@ def schedule_encounters(..., pending_battles, combat_human_ids, ...):
 **ВАЛИДАЦИЯ:** При запуске аудита каждый BATCH_* сканируется: если `expected_trans == "<MISSING>"`
 ИЛИ `expected_new == "<MISSING>"` → скрипт aborts с сообщением имени батча, пары и индекса.
 
+### 3.8 Проверка батча: сравнение через POST_COMMIT
+
+**Правило:** «Проверка батча сравнивает тело на PRE_COMMIT с телом на POST_COMMIT
+(= PRE следующего батча). Сравнение с текущим HEAD запрещено: оно накапливает
+дрейф от позднейших переносов».
+
+Формула:
+```
+B1_POST_COMMIT  = B2_PRE_COMMIT   = "5b48afb"
+B2_POST_COMMIT  = B2_1_PRE_COMMIT = "5d1ba3b"
+B2_1_POST_COMMIT= B3_PRE_COMMIT   = "4b2b94b"
+B3_POST_COMMIT  = B4_PRE_COMMIT   = "2d481f7"
+B4_POST_COMMIT  = B5_PRE_COMMIT   = "2b956e4"
+B5_POST_COMMIT  = B6_PRE_COMMIT   = "b359ed8"
+B6_POST_COMMIT  = B7_PRE_COMMIT   = "263e128"
+B7_POST_COMMIT  = B8_PRE_COMMIT   = "da1cf9c"
+B8_POST_COMMIT  = B9_PRE_COMMIT   = "bfb9967"
+B9_POST_COMMIT  = B10_PRE_COMMIT  = "16edec7"
+B10_POST_COMMIT = B11_PRE_COMMIT  = "d6c5d5d"
+B11_POST_COMMIT = завершение B11   = "9fdda20"
+```
+
+Аудит извлекает НОВОЕ тело через `git show <POST_COMMIT>:<module_path>` и сравнивает
+с трансформированным СТАРЫМ телом (`git show <PRE_COMMIT>:engine.py`).
+Это гарантирует, что проверка фиксирует механический характер переноса
+и не краснеет от позднейшей эволюции кода в тех же модулях.
+
 ---
 
 ## 4. ПЛАН БАТЧЕЙ
