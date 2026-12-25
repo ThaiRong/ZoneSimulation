@@ -26,8 +26,8 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SRC = REPO_ROOT / "src" / "zonesim"
-B1_PRE_COMMIT   = "f04dade"
-B1_POST_COMMIT  = "5b48afb"  # = B2_PRE_COMMIT — состояние перед началом B2
+B1_PRE_COMMIT = "f04dade"
+B1_POST_COMMIT = "5b48afb"  # = B2_PRE_COMMIT — состояние перед началом B2
 
 
 @dataclass
@@ -2833,6 +2833,75 @@ def get_union_rules():
 
 
 # ============================================================
+# SELF-CONFIG CHECK: валидация POST_COMMIT для всех батчей
+# ============================================================
+def self_config_check():
+    """Проверить, что все 12 батчей извлекают новое тело из git@POST_COMMIT.
+
+    Возвращает список ошибок конфигурации. Если пустой — всё корректно.
+    """
+    # Все POST_COMMIT константы, ожидаемые в скрипте
+    expected = {
+        "B1":      ("B1_POST_COMMIT",  "5b48afb"),
+        "B2":      ("B2_POST_COMMIT",  "5d1ba3b"),
+        "B2_1":    ("B2_1_POST_COMMIT","4b2b94b"),
+        "B3":      ("B3_POST_COMMIT",  "2d481f7"),
+        "B4":      ("B4_POST_COMMIT",  "2b956e4"),
+        "B5":      ("B5_POST_COMMIT",  "b359ed8"),
+        "B6":      ("B6_POST_COMMIT",  "263e128"),
+        "B7":      ("B7_POST_COMMIT",  "da1cf9c"),
+        "B8":      ("B8_POST_COMMIT",  "bfb9967"),
+        "B9":      ("B9_POST_COMMIT",  "16edec7"),
+        "B10":     ("B10_POST_COMMIT", "d6c5d5d"),
+        "B11":     ("B11_POST_COMMIT", "9fdda20"),
+    }
+
+    script_path = REPO_ROOT / "scripts" / "audit_service_move.py"
+    code = script_path.read_text(encoding="utf-8")
+
+    errors = []
+    for batch_name, (const_name, expected_hash) in expected.items():
+        # Проверить: константа объявлена
+        const_line = const_name + " = \""
+        if const_line not in code:
+            errors.append(batch_name + ": константа " + const_name + " не объявлена")
+            continue
+
+        # Проверить: значение совпадает
+        import re
+        pattern = re.escape(const_name) + r'\s*=\s*"([^"]+)"'
+        match = re.search(pattern, code)
+        if match:
+            actual_hash = match.group(1)
+            if actual_hash != expected_hash:
+                errors.append(
+                    batch_name + ": " + const_name + " = \"" + actual_hash +
+                    "\" (ожидалось \"" + expected_hash + "\")"
+                )
+
+    # Проверить: B1 использует B1_POST_COMMIT в audit_equivalent
+    # (главный баг DEBT-4) — ищем конкретную строку в теле функции audit_equivalent
+    # Но не в самой self_config_check (она содержит строку B2_PRE_COMMIT в error message)
+    lines = code.splitlines()
+    in_audit_equiv = False
+    for i, line in enumerate(lines):
+        if "def audit_equivalent():" in line and i > 2900:  # только настоящая функция (после строки 2900)
+            in_audit_equiv = True
+        elif in_audit_equiv and "def " in line and "audit_equivalent" not in line:
+            in_audit_equiv = False
+        if in_audit_equiv and "extract_new_func_body_from_git(" in line and "B2_PRE_COMMIT" in line:
+            errors.append("B1: audit_equivalent использует B2_PRE_COMMIT вместо B1_POST_COMMIT")
+
+    if not errors:
+        print("  SELF-CONFIG: OK (все 12 батчей на POST_COMMIT)")
+    else:
+        for err in errors:
+            print("  SELF-CONFIG FAIL: " + err)
+
+    return errors
+
+
+# ============================================================
 # E2: «текущее состояние» — POST_COMMIT vs WORKING TREE
 # ============================================================
 def compare_e2(post_commit_body, working_tree_body, rules):
@@ -2895,7 +2964,7 @@ def audit_equivalent():
             continue
         print("  OLD body: " + str(len(old_body.splitlines())) + " lines")
 
-        new_body = extract_new_func_body_from_git(pair.target_module, pair.new_name, B2_PRE_COMMIT)
+        new_body = extract_new_func_body_from_git(pair.target_module, pair.new_name, B1_POST_COMMIT)
         if new_body is None:
             print("  ERROR: " + pair.new_name + " not in " + pair.target_module)
             all_ok = False
