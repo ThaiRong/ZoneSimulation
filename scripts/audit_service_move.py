@@ -26,7 +26,8 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SRC = REPO_ROOT / "src" / "zonesim"
-B1_PRE_COMMIT = "f04dade"
+B1_PRE_COMMIT   = "f04dade"
+B1_POST_COMMIT  = "5b48afb"  # = B2_PRE_COMMIT — состояние перед началом B2
 
 
 @dataclass
@@ -1463,6 +1464,9 @@ def audit_b2_1_equivalent():
     skipped = 0
     checked = 0
 
+    # E2: union rules вычисляем один раз на весь батч
+    union_rules = get_union_rules()
+
     for pair in BATCH_B2_1:
         old_code = git_show("src/zonesim/simulation/engine.py", B2_1_PRE_COMMIT)
         old_body = extract_body(old_code, pair.old_name)
@@ -1470,6 +1474,23 @@ def audit_b2_1_equivalent():
             # Метод уже удалён из engine.py к моменту B2_1
             print("  SKIPPED (already removed): " + pair.old_name + " -> " + pair.new_name)
             skipped += 1
+            # E2: даже если метод удалён из engine, новая функция должна совпадать
+            wt_body = extract_new_func_body(pair.target_module, pair.new_name)
+            if wt_body is None:
+                print("  E2 (текущее): FAIL (working tree body not found)")
+                all_ok = False
+                continue
+            new_body = extract_new_func_body_from_git(pair.target_module, pair.new_name, B2_1_POST_COMMIT)
+            if new_body is None:
+                print("  E2 (текущее): FAIL (post-commit body not found)")
+                all_ok = False
+                continue
+            e2_passed, e2_mismatches = compare_e2(new_body, wt_body, union_rules)
+            if e2_passed:
+                print("  E2 (текущее): OK")
+            else:
+                print("  E2 (текущее): FAIL (" + str(len(e2_mismatches)) + " mismatch(es))")
+                all_ok = False
             continue
 
         checked += 1
@@ -1502,6 +1523,22 @@ def audit_b2_1_equivalent():
             else:
                 print("  MISMATCH: " + pair.old_name + " -> " + pair.new_name +
                       " (" + str(len(actual_mm)) + " ops)")
+                all_ok = False
+
+        # === E2: POST_COMMIT vs WORKING TREE ===
+        wt_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if wt_body is None:
+            print("  E2 (текущее): FAIL (working tree body not found)")
+            all_ok = False
+        else:
+            e2_passed, e2_mismatches = compare_e2(new_body, wt_body, union_rules)
+            if e2_passed:
+                print("  E2 (текущее): OK")
+            else:
+                print("  E2 (текущее): FAIL (" + str(len(e2_mismatches)) + " mismatch(es))")
+                for mi, (m_idx, m_trans, m_new) in enumerate(e2_mismatches[:5]):
+                    print("    [" + str(mi + 1) + "] idx=" + str(m_idx) +
+                          " PC=" + m_trans[:80] + " | WT=" + m_new[:80])
                 all_ok = False
 
     # Сводка
@@ -1590,6 +1627,9 @@ def audit_b8():
     checked_pairs = 0
     failures = 0
     all_ok = True
+
+    # E2: union rules вычисляем один раз на весь батч
+    union_rules = get_union_rules()
 
     for pair in BATCH_B8:
         total_pairs = len(BATCH_B8)
@@ -1701,6 +1741,24 @@ def audit_b8():
             all_ok = False
             failures += 1
         print("  GATE 1 (equivalent): " + ("OK" if pair_failures == 0 else "DIFF (" + str(pair_failures) + " mismatches)"))
+
+        # === E2: POST_COMMIT vs WORKING TREE ===
+        wt_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if wt_body is None:
+            print("  E2 (текущее): FAIL (working tree body not found)")
+            all_ok = False
+            failures += 1
+        else:
+            e2_passed, e2_mismatches = compare_e2(new_body, wt_body, union_rules)
+            if e2_passed:
+                print("  E2 (текущее): OK")
+            else:
+                print("  E2 (текущее): FAIL (" + str(len(e2_mismatches)) + " mismatch(es))")
+                for mi, (m_idx, m_trans, m_new) in enumerate(e2_mismatches[:5]):
+                    print("    [" + str(mi + 1) + "] idx=" + str(m_idx) +
+                          " PC=" + m_trans[:80] + " | WT=" + m_new[:80])
+                all_ok = False
+                failures += 1
 
         # GATE 2: removed from engine
         engine_code_now = (SRC / "simulation" / "engine.py").read_text(encoding="utf-8")
@@ -1834,6 +1892,9 @@ def audit_b9():
     failures = 0
     all_ok = True
 
+    # E2: union rules вычисляем один раз на весь батч
+    union_rules = get_union_rules()
+
     for pair in BATCH_B9:
         sep = "-" * 60
         print("")
@@ -1944,6 +2005,24 @@ def audit_b9():
             failures += 1
         print("  GATE 1 (equivalent): " + ("OK" if pair_failures == 0 else "DIFF (" + str(pair_failures) + " mismatches)"))
 
+        # === E2: POST_COMMIT vs WORKING TREE ===
+        wt_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if wt_body is None:
+            print("  E2 (текущее): FAIL (working tree body not found)")
+            all_ok = False
+            failures += 1
+        else:
+            e2_passed, e2_mismatches = compare_e2(new_body, wt_body, union_rules)
+            if e2_passed:
+                print("  E2 (текущее): OK")
+            else:
+                print("  E2 (текущее): FAIL (" + str(len(e2_mismatches)) + " mismatch(es))")
+                for mi, (m_idx, m_trans, m_new) in enumerate(e2_mismatches[:5]):
+                    print("    [" + str(mi + 1) + "] idx=" + str(m_idx) +
+                          " PC=" + m_trans[:80] + " | WT=" + m_new[:80])
+                all_ok = False
+                failures += 1
+
         # GATE 2: removed from engine
         engine_code_now = (SRC / "simulation" / "engine.py").read_text(encoding="utf-8")
         has_method = "def " + pair.old_name in engine_code_now
@@ -2022,6 +2101,9 @@ def audit_b10():
     checked_pairs = 0
     failures = 0
     all_ok = True
+
+    # E2: union rules вычисляем один раз на весь батч
+    union_rules = get_union_rules()
 
     for pair in BATCH_B10:
         sep = "-" * 60
@@ -2156,6 +2238,24 @@ def audit_b10():
             failures += 1
         print("  GATE 1 (equivalent): " + ("OK" if pair_failures == 0 else "DIFF (" + str(pair_failures) + " mismatches)"))
 
+        # === E2: POST_COMMIT vs WORKING TREE ===
+        wt_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if wt_body is None:
+            print("  E2 (текущее): FAIL (working tree body not found)")
+            all_ok = False
+            failures += 1
+        else:
+            e2_passed, e2_mismatches = compare_e2(new_body, wt_body, union_rules)
+            if e2_passed:
+                print("  E2 (текущее): OK")
+            else:
+                print("  E2 (текущее): FAIL (" + str(len(e2_mismatches)) + " mismatch(es))")
+                for mi, (m_idx, m_trans, m_new) in enumerate(e2_mismatches[:5]):
+                    print("    [" + str(mi + 1) + "] idx=" + str(m_idx) +
+                          " PC=" + m_trans[:80] + " | WT=" + m_new[:80])
+                all_ok = False
+                failures += 1
+
         # GATE 2: removed from engine
         engine_code_now = (SRC / "simulation" / "engine.py").read_text(encoding="utf-8")
         has_method = "def " + pair.old_name in engine_code_now
@@ -2221,6 +2321,9 @@ def audit_b11():
     checked_pairs = 0
     failures = 0
     all_ok = True
+
+    # E2: union rules вычисляем один раз на весь батч
+    union_rules = get_union_rules()
 
     for pair in BATCH_B11:
         sep = "-" * 60
@@ -2350,6 +2453,25 @@ def audit_b11():
         print("  STATUS: " + ("OK (all mismatches expected)" if pair_failures == 0
                              else "FAIL") + " (" + str(pair_failures) + " mismatches)")
         print("  RNG: " + rng_status)
+
+        # === E2: POST_COMMIT vs WORKING TREE ===
+        wt_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if wt_body is None:
+            print("  E2 (текущее): FAIL (working tree body not found)")
+            all_ok = False
+            failures += 1
+        else:
+            e2_passed, e2_mismatches = compare_e2(new_body, wt_body, union_rules)
+            if e2_passed:
+                print("  E2 (текущее): OK")
+            else:
+                print("  E2 (текущее): FAIL (" + str(len(e2_mismatches)) + " mismatch(es))")
+                for mi, (m_idx, m_trans, m_new) in enumerate(e2_mismatches[:5]):
+                    print("    [" + str(mi + 1) + "] idx=" + str(m_idx) +
+                          " PC=" + m_trans[:80] + " | WT=" + m_new[:80])
+                all_ok = False
+                failures += 1
+
         if pair_failures > 0:
             failures += 1
             all_ok = False
@@ -2660,6 +2782,89 @@ def mismatches_match(actual_idx, actual_trans, actual_new, expected):
             and expected.expected_new in actual_new)
 
 
+# ============================================================
+# UNION RULES — объединение правил ВСЕХ батчей для E2
+# ============================================================
+def _collect_union_rules(batch_list):
+    """Извлечь все (pattern, replacement) из списка MethodPair."""
+    rules = []
+    for pair in batch_list:
+        if pair.rules:
+            rules.extend(pair.rules)
+    return rules
+
+
+def build_union_rules():
+    """Построить объединённый список правил из ВСЕХ батчей B1…B11.
+    Порядок: от B1 к B11 — последние правила переопределяют ранние.
+    """
+    all_batches = [
+        ("B1",  BATCH_B1),
+        ("B2",  BATCH_B2),
+        ("B2_1", BATCH_B2_1),
+        ("B3",  BATCH_B3),
+        ("B4",  BATCH_B4),
+        ("B5",  BATCH_B5),
+        ("B6",  BATCH_B6),
+        ("B7",  BATCH_B7),
+        ("B8",  BATCH_B8),
+        ("B9",  BATCH_B9),
+        ("B10", BATCH_B10),
+        ("B11", BATCH_B11),
+    ]
+    rules = []
+    for name, batch in all_batches:
+        batch_rules = _collect_union_rules(batch)
+        if batch_rules:
+            rules.extend(batch_rules)
+    return rules
+
+
+# Глобальный кэш union-rules (вычисляется один раз)
+_UNION_RULES_CACHE = None
+
+
+def get_union_rules():
+    """Ленивое получение union-rules."""
+    global _UNION_RULES_CACHE
+    if _UNION_RULES_CACHE is None:
+        _UNION_RULES_CACHE = build_union_rules()
+    return _UNION_RULES_CACHE
+
+
+# ============================================================
+# E2: «текущее состояние» — POST_COMMIT vs WORKING TREE
+# ============================================================
+def compare_e2(post_commit_body, working_tree_body, rules):
+    """Сравнить тело из git@POST_COMMIT с телом в рабочем дереве.
+
+    Применяет правила (rules) к ОБЕИМ версиям, нормализует, сравнивает.
+    Возвращает (passed, mismatches) где mismatches — список (idx, trans_line, new_line).
+    """
+    if post_commit_body is None or working_tree_body is None:
+        return False, [("MISSING: post_commit or working_tree body is None")]
+
+    # Применяем правила к обеим версиям
+    pc_applied = apply_rules(post_commit_body, rules)
+    wt_applied = apply_rules(working_tree_body, rules)
+
+    # Нормализация
+    pc_norm = normalize(pc_applied)
+    wt_norm = normalize(wt_applied)
+
+    # Сравнение
+    mismatches = []
+    max_len = max(len(pc_norm), len(wt_norm))
+    for i in range(max_len):
+        tl = pc_norm[i] if i < len(pc_norm) else "<MISSING>"
+        nl = wt_norm[i] if i < len(wt_norm) else "<MISSING>"
+        if tl != nl:
+            mismatches.append((i + 1, tl, nl))
+
+    passed = len(mismatches) == 0
+    return passed, mismatches
+
+
 def audit_equivalent():
     print("=" * 70)
     print("AUDIT EQUIVALENCE: B1 service methods")
@@ -2669,6 +2874,9 @@ def audit_equivalent():
     all_ok = True
     total_pairs = 0
     total_failures = 0
+
+    # E2: union rules вычисляем один раз на весь батч
+    union_rules = get_union_rules()
 
     for pair in BATCH_B1:
         total_pairs += 1
@@ -2788,6 +2996,24 @@ def audit_equivalent():
             all_ok = False
             total_failures += 1
 
+        # === E2: POST_COMMIT vs WORKING TREE ===
+        wt_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if wt_body is None:
+            print("  E2 (текущее): FAIL (working tree body not found)")
+            all_ok = False
+            total_failures += 1
+        else:
+            e2_passed, e2_mismatches = compare_e2(new_body, wt_body, union_rules)
+            if e2_passed:
+                print("  E2 (текущее): OK")
+            else:
+                print("  E2 (текущее): FAIL (" + str(len(e2_mismatches)) + " mismatch(es))")
+                for mi, (m_idx, m_trans, m_new) in enumerate(e2_mismatches[:5]):
+                    print("    [" + str(mi + 1) + "] idx=" + str(m_idx) +
+                          " PC=" + m_trans[:80] + " | WT=" + m_new[:80])
+                all_ok = False
+                total_failures += 1
+
     print("")
     print("=" * 70)
     print("RESULT: " + str(total_pairs) + " pairs, " + str(total_failures) +
@@ -2811,6 +3037,9 @@ def audit_b2_equivalent():
     all_ok = True
     total_pairs = 0
     total_failures = 0
+
+    # E2: union rules вычисляем один раз на весь батч
+    union_rules = get_union_rules()
 
     for pair in BATCH_B2:
         total_pairs += 1
@@ -2934,6 +3163,24 @@ def audit_b2_equivalent():
                   " new=" + str(r_new))
             all_ok = False
             total_failures += 1
+
+        # === E2: POST_COMMIT vs WORKING TREE ===
+        wt_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if wt_body is None:
+            print("  E2 (текущее): FAIL (working tree body not found)")
+            all_ok = False
+            total_failures += 1
+        else:
+            e2_passed, e2_mismatches = compare_e2(new_body, wt_body, union_rules)
+            if e2_passed:
+                print("  E2 (текущее): OK")
+            else:
+                print("  E2 (текущее): FAIL (" + str(len(e2_mismatches)) + " mismatch(es))")
+                for mi, (m_idx, m_trans, m_new) in enumerate(e2_mismatches[:5]):
+                    print("    [" + str(mi + 1) + "] idx=" + str(m_idx) +
+                          " PC=" + m_trans[:80] + " | WT=" + m_new[:80])
+                all_ok = False
+                total_failures += 1
 
     print("")
     print("=" * 70)
@@ -3297,6 +3544,9 @@ def audit_b3():
     checks = 0
     failures = 0
 
+    # E2: union rules вычисляем один раз на весь батч
+    union_rules = get_union_rules()
+
     # 1. Структурная проверка
     print("")
     print("STRUCTURAL CHECK:")
@@ -3360,6 +3610,34 @@ def audit_b3():
             failures += 1
         else:
             print("  " + pair.new_name + " mutation: DETECTED (OK)")
+
+    # 2b. E2: POST_COMMIT vs WORKING TREE для всех пар B3
+    print("")
+    print("E2 POST_COMMIT vs WORKING TREE (B3):")
+    union_rules = get_union_rules()
+    for pair in BATCH_B3:
+        new_body = extract_new_func_body_from_git(pair.target_module, pair.new_name, B3_POST_COMMIT)
+        if new_body is None:
+            print("  E2 " + pair.new_name + ": FAIL (post-commit body not found)")
+            all_ok = False
+            failures += 1
+            continue
+        wt_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if wt_body is None:
+            print("  E2 " + pair.new_name + ": FAIL (working tree body not found)")
+            all_ok = False
+            failures += 1
+            continue
+        e2_passed, e2_mismatches = compare_e2(new_body, wt_body, union_rules)
+        if e2_passed:
+            print("  E2 " + pair.new_name + ": OK")
+        else:
+            print("  E2 " + pair.new_name + ": FAIL (" + str(len(e2_mismatches)) + " mismatch(es))")
+            for mi, (m_idx, m_trans, m_new) in enumerate(e2_mismatches[:5]):
+                print("    [" + str(mi + 1) + "] idx=" + str(m_idx) +
+                      " PC=" + m_trans[:80] + " | WT=" + m_new[:80])
+            all_ok = False
+            failures += 1
 
     # 3. Проверка дубликатов
     print("")
@@ -3487,6 +3765,8 @@ def audit_b4():
     print("EQUIVALENCE AUDIT B4:")
     equiv_failures = 0
     equiv_pairs = 0
+    # E2: union rules вычисляем один раз на весь батч
+    union_rules = get_union_rules()
     for pair in BATCH_B4:
         equiv_pairs += 1
         old_code = git_show("src/zonesim/simulation/engine.py", B4_PRE_COMMIT)
@@ -3535,6 +3815,7 @@ def audit_b4():
             if ei not in expected_matched:
                 missing_expected.append(exp)
 
+        e1_ok = True
         if unexpected or missing_expected:
             is_accepted = False
             if pair.mismatch_note:
@@ -3547,8 +3828,27 @@ def audit_b4():
                       + str(len(missing_expected)) + " missing expected)")
                 equiv_failures += 1
                 all_ok = False
+                e1_ok = False
         else:
             print("  OK: " + pair.old_name + " -> " + pair.new_name)
+
+        # === E2: POST_COMMIT vs WORKING TREE ===
+        wt_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if wt_body is None:
+            print("  E2 (текущее): FAIL (working tree body not found)")
+            all_ok = False
+            equiv_failures += 1
+        else:
+            e2_passed, e2_mismatches = compare_e2(new_body, wt_body, union_rules)
+            if e2_passed:
+                print("  E2 (текущее): OK")
+            else:
+                print("  E2 (текущее): FAIL (" + str(len(e2_mismatches)) + " mismatch(es))")
+                for mi, (m_idx, m_trans, m_new) in enumerate(e2_mismatches[:5]):
+                    print("    [" + str(mi + 1) + "] idx=" + str(m_idx) +
+                          " PC=" + m_trans[:80] + " | WT=" + m_new[:80])
+                all_ok = False
+                equiv_failures += 1
 
     print("B4 equivalence: " + str(equiv_pairs) + " pairs, " +
           str(equiv_failures) + " failures")
@@ -3723,6 +4023,9 @@ def audit_b5():
     failures = 0
     all_ok = True
 
+    # E2: union rules вычисляем один раз на весь батч
+    union_rules = get_union_rules()
+
     # GATE 1 & 2: equivalent + structural
     checked_pairs = 0
     for pair in BATCH_B5:
@@ -3805,6 +4108,24 @@ def audit_b5():
             all_ok = False
             failures += 1
         print("  GATE 1 (equivalent): " + ("OK" if pair_failures == 0 else "DIFF"))
+
+        # === E2: POST_COMMIT vs WORKING TREE ===
+        wt_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if wt_body is None:
+            print("  E2 (текущее): FAIL (working tree body not found)")
+            all_ok = False
+            failures += 1
+        else:
+            e2_passed, e2_mismatches = compare_e2(new_body, wt_body, union_rules)
+            if e2_passed:
+                print("  E2 (текущее): OK")
+            else:
+                print("  E2 (текущее): FAIL (" + str(len(e2_mismatches)) + " mismatch(es))")
+                for mi, (m_idx, m_trans, m_new) in enumerate(e2_mismatches[:5]):
+                    print("    [" + str(mi + 1) + "] idx=" + str(m_idx) +
+                          " PC=" + m_trans[:80] + " | WT=" + m_new[:80])
+                all_ok = False
+                failures += 1
 
         # GATE 2: structural — удалён из engine
         checks += 1
@@ -3907,6 +4228,9 @@ def audit_b6():
     checked_pairs = 0
     failures = 0
     all_ok = True
+
+    # E2: union rules вычисляем один раз на весь батч
+    union_rules = get_union_rules()
 
     for pair in BATCH_B6:
         total_pairs = len(BATCH_B6)
@@ -4019,6 +4343,24 @@ def audit_b6():
             failures += 1
         print("  GATE 1 (equivalent): " + ("OK" if pair_failures == 0 else "DIFF"))
 
+        # === E2: POST_COMMIT vs WORKING TREE ===
+        wt_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if wt_body is None:
+            print("  E2 (текущее): FAIL (working tree body not found)")
+            all_ok = False
+            failures += 1
+        else:
+            e2_passed, e2_mismatches = compare_e2(new_body, wt_body, union_rules)
+            if e2_passed:
+                print("  E2 (текущее): OK")
+            else:
+                print("  E2 (текущее): FAIL (" + str(len(e2_mismatches)) + " mismatch(es))")
+                for mi, (m_idx, m_trans, m_new) in enumerate(e2_mismatches[:5]):
+                    print("    [" + str(mi + 1) + "] idx=" + str(m_idx) +
+                          " PC=" + m_trans[:80] + " | WT=" + m_new[:80])
+                all_ok = False
+                failures += 1
+
         # GATE 2: removed from engine
         engine_code_now = (SRC / "simulation" / "engine.py").read_text(encoding="utf-8")
         has_method = "def " + pair.old_name in engine_code_now
@@ -4073,6 +4415,9 @@ def audit_b7_equivalent():
     checked_pairs = 0
     all_ok = True
 
+    # E2: union rules вычисляем один раз на весь батч
+    union_rules = get_union_rules()
+
     for pair in BATCH_B7:
         checked_pairs += 1
         old_code = git_show("src/zonesim/simulation/engine.py", B7_PRE_COMMIT)
@@ -4097,6 +4442,24 @@ def audit_b7_equivalent():
             failures += 1
         else:
             print("  OK: " + pair.old_name + " -> " + pair.new_name)
+
+        # === E2: POST_COMMIT vs WORKING TREE ===
+        wt_body = extract_new_func_body(pair.target_module, pair.new_name)
+        if wt_body is None:
+            print("  E2 (текущее): FAIL (working tree body not found)")
+            all_ok = False
+            failures += 1
+        else:
+            e2_passed, e2_mismatches = compare_e2(new_body, wt_body, union_rules)
+            if e2_passed:
+                print("  E2 (текущее): OK")
+            else:
+                print("  E2 (текущее): FAIL (" + str(len(e2_mismatches)) + " mismatch(es))")
+                for mi, (m_idx, m_trans, m_new) in enumerate(e2_mismatches[:5]):
+                    print("    [" + str(mi + 1) + "] idx=" + str(m_idx) +
+                          " PC=" + m_trans[:80] + " | WT=" + m_new[:80])
+                all_ok = False
+                failures += 1
 
     if checked_pairs != len(BATCH_B7):
         print("FAIL: checked_pairs " + str(checked_pairs) + " != " + str(len(BATCH_B7)))
